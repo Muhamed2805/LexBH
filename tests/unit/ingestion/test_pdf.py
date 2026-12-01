@@ -368,6 +368,23 @@ def test_footnote_below_a_separator_is_removed_and_reported(tmp_path: Path) -> N
     )
 
 
+@pytest.mark.parametrize(
+    "digit",
+    [
+        Text(after(50, TITLE), 700, "1", size=6),
+        Text(after(50, TITLE), 704, "1"),
+    ],
+    ids=["small-on-the-baseline", "raised-full-size"],
+)
+def test_digit_must_be_small_and_raised_to_cite_a_footnote(tmp_path: Path, digit: Text) -> None:
+    page = [digit if item == FOOTNOTE_PAGE[1] else item for item in FOOTNOTE_PAGE]
+
+    result = extract(tmp_path, [page])
+
+    assert result.text.startswith(f"{TITLE}1\nČlan 1.\n")
+    assert [footnote.label for footnote in result.footnotes] == ["1"]
+
+
 def test_superscript_that_cites_no_footnote_stays(tmp_path: Path) -> None:
     text = "Površina je 20 m"
     page: list[Item] = [

@@ -164,6 +164,13 @@ def test_lettered_line_in_mixed_case_is_not_a_structure_heading() -> None:
     assert law.structure_headings == ()
 
 
+def test_lettered_line_that_continues_a_sentence_stays_in_the_body() -> None:
+    law = parse(lines("Član 1.", "Odredba važi za", "A. KATEGORIJU", "Član 2.", "Druga.")).law
+
+    assert law.structure_headings == ()
+    assert law.articles[0].text.endswith("A. KATEGORIJU")
+
+
 def test_lettered_heading_needs_a_heading_or_article_below() -> None:
     law = parse(lines("Član 1.", "Prva.", "A. OPĆA NAČELA", "Tekst.", "Član 2.", "Druga.")).law
 
@@ -212,6 +219,31 @@ def test_lettered_titles_above_articles_are_subsections() -> None:
     assert_covered_exactly_once(law)
 
 
+def test_subsection_letters_restart_after_another_heading() -> None:
+    law = parse(
+        lines(
+            "1. Dostava",
+            "a) Dostava zastupniku",
+            "Član 1.",
+            "Prva.",
+            "b) Dostava osobama",
+            "Član 2.",
+            "Druga.",
+            "2. Rokovi",
+            "c) Računanje rokova",
+            "Član 3.",
+            "Treća.",
+        )
+    ).law
+
+    subsections = [
+        heading.label
+        for heading in law.structure_headings
+        if heading.kind is StructureKind.SUBSECTION
+    ]
+    assert subsections == ["a", "b"]
+
+
 def test_cyrillic_subsections_follow_the_cyrillic_alphabet() -> None:
     law = parse(
         lines(
@@ -237,8 +269,9 @@ def test_cyrillic_subsections_follow_the_cyrillic_alphabet() -> None:
         lines("Član 1.", "Zvona su:", "a) Gradska zvona", "Član 2.", "Druga."),
         lines("Član 1.", "Prva.", "a) Dostava", "prvi red", "drugi red", "Član 2.", "Druga."),
         lines("Član 1.", "Prva.", "a) Dostava.", "Član 2.", "Druga."),
+        lines("Član 1.", "Prva.", "a) Dostava", "ide poštom.", "Član 2.", "Druga."),
     ],
-    ids=["skipped-letter", "after-colon", "three-lines", "sentence"],
+    ids=["skipped-letter", "after-colon", "three-lines", "sentence", "second-line-sentence"],
 )
 def test_lettered_lines_in_a_body_are_not_subsections(text: str) -> None:
     law = parse(text).law
