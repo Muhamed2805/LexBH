@@ -1,0 +1,6 @@
+# FIKTIVNO: evaluation cases for the fictional law in tests/fixtures/laws. Not real legal text.
+{"id": "ko-vodi-registar", "question": "Ko vodi registar?", "relevant": ["fiktivni-zakon:cl-4"], "tags": ["keyword"]}
+{"id": "cijena-upisa", "question": "Da li je upis u registar besplatan?", "relevant": ["fiktivni-zakon:cl-5"], "tags": ["keyword"]}
+
+{"id": "cuvanje-evidencije", "question": "Koliko dugo se čuva evidencija?", "relevant": ["fiktivni-zakon:cl-9"], "tags": ["paraphrase"]}
+{"id": "pocetak-vazenja", "question": "Od kada se primjenjuje?", "relevant": ["fiktivni-zakon:cl-14"], "tags": ["paraphrase"], "note": "No word of the question appears in the article, so lexical search misses it."}

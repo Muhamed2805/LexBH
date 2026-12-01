@@ -131,6 +131,25 @@ finds chunks, `1` when nothing matches, and `2` on an error.
 After a migration that changes chunking, load each law again. A law whose stored rows would change
 is replaced, and an unchanged law is skipped.
 
+## Measuring retrieval
+
+`data/eval/retrieval.jsonl` holds questions in everyday words, each with the articles that answer
+it. The file contains no legal text, and its header describes the format and the tags. The
+evaluation runs every question against the stored laws and reports, overall and per tag:
+
+- `hit@k`: the share of questions with an answering article among the first k articles
+- `recall@k`: the share of answering articles found among the first k
+- `MRR`: the mean of 1 / rank of the first answering article
+
+```powershell
+docker compose run --rm dev python -m lexbh.evaluation.cli data/eval/retrieval.jsonl --misses --report report.json
+```
+
+The command first checks that every answering article is stored, so load the laws named in the
+dataset header before you run it. `--k` (repeatable) sets the rank cutoffs, and `--retriever`
+selects the retrieval to measure. Compare retrieval changes on this dataset, and never change
+a case to suit a retriever.
+
 ## Running the API
 
 Build the API image and start PostgreSQL, which is published on `127.0.0.1:5433`:

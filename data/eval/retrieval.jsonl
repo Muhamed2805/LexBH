@@ -1,0 +1,128 @@
+# LexBH retrieval evaluation set, version 1.
+#
+# Each case is a question in the words of a non-lawyer and the stored articles that answer it.
+# The questions are original wording and quote no legal text. Article ids refer to:
+#   zakon-o-radu-fbih              Zakon o radu (Federacija BiH)
+#   zakon-o-upravnom-postupku-bih  Zakon o upravnom postupku (BiH)
+#
+# Tags: the law ("rad", "zup") and the style of the question:
+#   keyword        uses the words of the article
+#   paraphrase     uses everyday words that differ from the article
+#   cyrillic       written in Cyrillic script
+#   no-diacritics  typed without č, ć, š, ž, đ
+#
+# The answering articles were chosen by reading the article texts. A lawyer has not yet
+# reviewed them. Change a case only after reading the articles again, and never tune cases
+# to a retriever's results.
+
+{"id": "rad-probni-rad-trajanje", "question": "Koliko najduže može trajati probni rad?", "relevant": ["zakon-o-radu-fbih:cl-21"], "tags": ["rad", "keyword"]}
+{"id": "rad-probni-rad-prekid", "question": "Ako mi prekinu probni rad prije vremena, koliki je otkazni rok?", "relevant": ["zakon-o-radu-fbih:cl-21"], "tags": ["rad", "keyword"]}
+{"id": "rad-odredjeno-stalni-posao", "question": "Koliko dugo me poslodavac može držati na ugovorima na određeno prije nego što moram dobiti stalni posao?", "relevant": ["zakon-o-radu-fbih:cl-22"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-bez-pisanog-ugovora", "question": "Radim kod poslodavca bez ikakvog potpisanog ugovora, da li se smatra da sam u radnom odnosu?", "relevant": ["zakon-o-radu-fbih:cl-24"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-najmanje-godina", "question": "Sa koliko godina dijete smije početi raditi?", "relevant": ["zakon-o-radu-fbih:cl-20"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-od-kuce", "question": "Može li se ugovoriti rad od kuće?", "relevant": ["zakon-o-radu-fbih:cl-26"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-kopija-prijave-osiguranja", "question": "Do kada poslodavac mora da mi da kopiju prijave na zdravstveno i penzijsko osiguranje?", "relevant": ["zakon-o-radu-fbih:cl-28"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-pitanje-o-trudnoci", "question": "Smije li me poslodavac na razgovoru za posao pitati jesam li trudna?", "relevant": ["zakon-o-radu-fbih:cl-60", "zakon-o-radu-fbih:cl-29"], "tags": ["rad", "paraphrase"], "note": "Član 60 stav 3 forbids asking about pregnancy; član 29 limits questions at selection."}
+{"id": "rad-pripravnik-plata", "question": "Koliki dio plate dobija pripravnik?", "relevant": ["zakon-o-radu-fbih:cl-32"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-puno-radno-vrijeme", "question": "Koliko sati sedmično traje puno radno vrijeme?", "relevant": ["zakon-o-radu-fbih:cl-36"], "tags": ["rad", "keyword"]}
+{"id": "rad-prekovremeni-najvise", "question": "Koliko prekovremenih sati sedmično smijem raditi?", "relevant": ["zakon-o-radu-fbih:cl-38"], "tags": ["rad", "keyword"]}
+{"id": "rad-prekovremeni-trudnica", "question": "Može li trudnica raditi prekovremeno?", "relevant": ["zakon-o-radu-fbih:cl-38"], "tags": ["rad", "keyword"]}
+{"id": "rad-nocni-rad-pocetak", "question": "Od koliko sati se rad smatra noćnim radom?", "relevant": ["zakon-o-radu-fbih:cl-40"], "tags": ["rad", "keyword"]}
+{"id": "rad-pauza", "question": "Imam li pravo na pauzu ako radim osam sati dnevno?", "relevant": ["zakon-o-radu-fbih:cl-44"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-izmedju-smjena", "question": "Koliko sati moram imati slobodno između dvije smjene?", "relevant": ["zakon-o-radu-fbih:cl-45"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-slobodan-dan-u-sedmici", "question": "Mogu li me natjerati da radim na svoj slobodan dan u sedmici?", "relevant": ["zakon-o-radu-fbih:cl-46"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-godisnji-trajanje", "question": "Koliko dana godišnjeg odmora imam pravo?", "relevant": ["zakon-o-radu-fbih:cl-47"], "tags": ["rad", "keyword"]}
+{"id": "rad-godisnji-prvo-zaposlenje", "question": "Prvi put sam se zaposlio, kada mogu ići na godišnji?", "relevant": ["zakon-o-radu-fbih:cl-48"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-godisnji-drugi-dio", "question": "Do kada moram iskoristiti drugi dio godišnjeg odmora iz prošle godine?", "relevant": ["zakon-o-radu-fbih:cl-50"], "tags": ["rad", "keyword"]}
+{"id": "rad-godisnji-umjesto-novac", "question": "Može li mi poslodavac isplatiti pare umjesto da idem na godišnji?", "relevant": ["zakon-o-radu-fbih:cl-51"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-slobodni-dani-vjencanje", "question": "Koliko slobodnih dana dobijem kad se ženim?", "relevant": ["zakon-o-radu-fbih:cl-53"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-davalac-krvi", "question": "Da li dobrovoljni davalac krvi dobija slobodan dan?", "relevant": ["zakon-o-radu-fbih:cl-53"], "tags": ["rad", "keyword"]}
+{"id": "rad-vjerski-praznici", "question": "Imam li pravo na slobodne dane za vjerske praznike?", "relevant": ["zakon-o-radu-fbih:cl-54"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-otkaz-trudnici", "question": "Može li me šef otpustiti dok sam trudna?", "relevant": ["zakon-o-radu-fbih:cl-60"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-porodiljsko-trajanje", "question": "Koliko traje porodiljsko bolovanje?", "relevant": ["zakon-o-radu-fbih:cl-62"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-porodjajno-otac", "question": "Može li otac koristiti porođajno odsustvo umjesto majke?", "relevant": ["zakon-o-radu-fbih:cl-62"], "tags": ["rad", "keyword"]}
+{"id": "rad-dojenje", "question": "Koliko pauze dnevno ima majka koja doji dijete?", "relevant": ["zakon-o-radu-fbih:cl-65"], "tags": ["rad", "keyword"]}
+{"id": "rad-praznik-veca-plata", "question": "Da li mi pripada veća plata za rad na državni praznik?", "relevant": ["zakon-o-radu-fbih:cl-76"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-rok-isplate-plate", "question": "U kojem roku poslodavac mora isplatiti platu?", "relevant": ["zakon-o-radu-fbih:cl-79"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-neisplacena-plata-obracun", "question": "Poslodavac mi nije isplatio platu, šta mi mora dati do kraja mjeseca?", "relevant": ["zakon-o-radu-fbih:cl-80"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-odbitak-od-plate", "question": "Smije li poslodavac sam skinuti dug sa moje plate?", "relevant": ["zakon-o-radu-fbih:cl-82"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-konkurencija-nakon-odlaska", "question": "Mogu li nakon odlaska iz firme raditi za konkurenciju?", "relevant": ["zakon-o-radu-fbih:cl-86", "zakon-o-radu-fbih:cl-87"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-steta-na-masini", "question": "Moram li platiti štetu ako slučajno pokvarim mašinu na poslu?", "relevant": ["zakon-o-radu-fbih:cl-89"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-prestanak-zbog-godina", "question": "Kada mi automatski prestaje ugovor zbog godina starosti?", "relevant": ["zakon-o-radu-fbih:cl-94"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-otkazni-rok-najkraci", "question": "Koliki je najkraći otkazni rok kada poslodavac daje otkaz?", "relevant": ["zakon-o-radu-fbih:cl-105"], "tags": ["rad", "keyword"]}
+{"id": "rad-otkaz-bez-otkaznog-roka", "question": "Kada poslodavac može dati otkaz odmah, bez otkaznog roka?", "relevant": ["zakon-o-radu-fbih:cl-97"], "tags": ["rad", "keyword"]}
+{"id": "rad-upozorenje-prije-otkaza", "question": "Mora li me poslodavac prvo pismeno upozoriti prije otkaza zbog manjeg prekršaja?", "relevant": ["zakon-o-radu-fbih:cl-97"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-otkaz-zbog-bolovanja", "question": "Mogu li dobiti otkaz zato što sam na bolovanju?", "relevant": ["zakon-o-radu-fbih:cl-98"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-radnik-odlazi-odmah", "question": "Mogu li ja dati otkaz odmah ako mi poslodavac ne plaća?", "relevant": ["zakon-o-radu-fbih:cl-99"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-odbrana-prije-otkaza", "question": "Moram li dobiti priliku da se branim prije otkaza?", "relevant": ["zakon-o-radu-fbih:cl-101"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-ko-dokazuje-otkaz", "question": "Ko mora dokazati na sudu da je otkaz bio opravdan?", "relevant": ["zakon-o-radu-fbih:cl-102"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-otkaz-pisano-obrazlozen", "question": "Da li otkaz mora biti u pisanoj formi i obrazložen?", "relevant": ["zakon-o-radu-fbih:cl-104"], "tags": ["rad", "keyword"]}
+{"id": "rad-otpremnina", "question": "Koliku otpremninu dobijam ako me otpuste nakon deset godina rada?", "relevant": ["zakon-o-radu-fbih:cl-111"], "tags": ["rad", "keyword"]}
+{"id": "rad-sindikalni-povjerenik", "question": "Može li se otpustiti sindikalni povjerenik?", "relevant": ["zakon-o-radu-fbih:cl-103"], "tags": ["rad", "keyword"]}
+{"id": "rad-premjestaj-bez-pristanka", "question": "Može li me poslodavac privremeno prebaciti na drugo radno mjesto bez mog pristanka?", "relevant": ["zakon-o-radu-fbih:cl-108"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-zahtjev-za-zastitu-prava", "question": "U kojem roku moram tražiti od poslodavca zaštitu prava prije tužbe?", "relevant": ["zakon-o-radu-fbih:cl-114"], "tags": ["rad", "keyword"]}
+{"id": "rad-rok-za-tuzbu", "question": "Koliko imam vremena da podnesem tužbu sudu protiv poslodavca?", "relevant": ["zakon-o-radu-fbih:cl-114"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-zastara-plate", "question": "Kada zastarijeva neisplaćena plata?", "relevant": ["zakon-o-radu-fbih:cl-115"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-mobing", "question": "Šta se smatra mobingom na poslu?", "relevant": ["zakon-o-radu-fbih:cl-9"], "tags": ["rad", "keyword"]}
+{"id": "rad-pravilnik-o-radu", "question": "Koja firma mora imati pravilnik o radu?", "relevant": ["zakon-o-radu-fbih:cl-118"], "tags": ["rad", "keyword"]}
+{"id": "rad-vijece-zaposlenika", "question": "Koliko radnika treba da bi se formiralo vijeće zaposlenika?", "relevant": ["zakon-o-radu-fbih:cl-119"], "tags": ["rad", "keyword"]}
+{"id": "rad-strajk", "question": "Kada sindikat smije početi štrajk?", "relevant": ["zakon-o-radu-fbih:cl-156"], "tags": ["rad", "keyword"]}
+{"id": "rad-povremeni-poslovi", "question": "Koliko dana godišnje se smije raditi na ugovor o privremenim i povremenim poslovima?", "relevant": ["zakon-o-radu-fbih:cl-166"], "tags": ["rad", "keyword"]}
+{"id": "rad-kazna-za-kasnjenje-plate", "question": "Kolika je kazna za poslodavca koji kasni sa platom?", "relevant": ["zakon-o-radu-fbih:cl-172"], "tags": ["rad", "paraphrase"]}
+{"id": "rad-cirilica-godisnji", "question": "Колико дана годишњег одмора ми припада?", "relevant": ["zakon-o-radu-fbih:cl-47"], "tags": ["rad", "cyrillic"]}
+{"id": "rad-cirilica-otkazni-rok", "question": "Колики је отказни рок?", "relevant": ["zakon-o-radu-fbih:cl-105"], "tags": ["rad", "cyrillic"]}
+{"id": "rad-bez-kvacica-prekovremeni", "question": "koliko prekovremenih sati smijem raditi sedmicno", "relevant": ["zakon-o-radu-fbih:cl-38"], "tags": ["rad", "no-diacritics"]}
+{"id": "rad-bez-kvacica-porodjajno", "question": "koliko traje porodjajno odsustvo", "relevant": ["zakon-o-radu-fbih:cl-62"], "tags": ["rad", "no-diacritics"]}
+{"id": "zup-rok-za-zalbu", "question": "U kojem roku se podnosi žalba na rješenje?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-218"], "tags": ["zup", "keyword"]}
+{"id": "zup-pravo-na-zalbu", "question": "Imam li pravo žalbe na prvostepeno rješenje?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-213", "zakon-o-upravnom-postupku-bih:cl-15"], "tags": ["zup", "keyword"]}
+{"id": "zup-zalba-na-drugostepeno", "question": "Mogu li se žaliti na rješenje drugostepenog organa?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-15"], "tags": ["zup", "keyword"]}
+{"id": "zup-sadrzaj-zalbe", "question": "Šta sve mora pisati u žalbi?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-220"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-gdje-predati-zalbu", "question": "Kome se predaje žalba, organu koji je donio rješenje ili višem organu?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-221"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-rok-odluke-po-zalbi", "question": "Za koliko dana organ mora odlučiti o mojoj žalbi?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-235"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-organ-ne-odgovara", "question": "Šta mogu uraditi ako organ ne odgovori na moj zahtjev u roku?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-208", "zakon-o-upravnom-postupku-bih:cl-15"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-rok-za-rjesenje", "question": "Koliko dugo organ smije čekati da donese rješenje po mom zahtjevu?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-208"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-propusten-rok-bolest", "question": "Propustio sam rok zbog bolesti, mogu li to nadoknaditi?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-94", "zakon-o-upravnom-postupku-bih:cl-96"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-povrat-rok", "question": "U kojem roku se traži povrat u pređašnje stanje?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-96"], "tags": ["zup", "keyword"]}
+{"id": "zup-obnova-razlozi", "question": "Kada se može obnoviti završen upravni postupak?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-238"], "tags": ["zup", "keyword"]}
+{"id": "zup-obnova-rok", "question": "Koliko imam vremena da tražim obnovu postupka zbog novih dokaza?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-241"], "tags": ["zup", "keyword"]}
+{"id": "zup-nistavo-rjesenje", "question": "Kada je rješenje ništavno?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-256"], "tags": ["zup", "keyword"]}
+{"id": "zup-dostava-komsiji", "question": "Da li poštar može predati rješenje mom komšiji ako nisam kod kuće?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-77"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-licna-dostava", "question": "Kada se pismeno mora uručiti lično?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-76"], "tags": ["zup", "keyword"]}
+{"id": "zup-elektronska-dostava", "question": "Kada se smatra da je izvršena elektronska dostava ako ne preuzmem dokument?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-75a"], "tags": ["zup", "keyword"]}
+{"id": "zup-ko-moze-biti-punomocnik", "question": "Ko može biti moj punomoćnik u upravnom postupku?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-50"], "tags": ["zup", "keyword"]}
+{"id": "zup-usmena-punomoc", "question": "Mogu li punomoć dati usmeno?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-51"], "tags": ["zup", "keyword"]}
+{"id": "zup-sluzbenik-rodjak", "question": "Smije li službenik voditi moj predmet ako je rod sa drugom stranom?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-35"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-zahtjev-za-izuzece", "question": "Kako mogu tražiti izuzeće službene osobe?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-37"], "tags": ["zup", "keyword"]}
+{"id": "zup-troskovi-postupka", "question": "Ko plaća troškove upravnog postupka?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-105"], "tags": ["zup", "keyword"]}
+{"id": "zup-oslobadjanje-troskova", "question": "Mogu li biti oslobođen plaćanja troškova postupka jer nemam novca?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-111"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-razgledanje-spisa", "question": "Imam li pravo da pogledam i fotokopiram spise svog predmeta?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-72"], "tags": ["zup", "keyword"]}
+{"id": "zup-jezik-postupka", "question": "Na kojem jeziku se vodi upravni postupak?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-18"], "tags": ["zup", "keyword"]}
+{"id": "zup-rok-u-nedjelju", "question": "Šta ako posljednji dan roka padne u nedjelju ili praznik?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-92"], "tags": ["zup", "keyword"]}
+{"id": "zup-racunanje-roka", "question": "Kako se računa rok određen u danima?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-91"], "tags": ["zup", "keyword"]}
+{"id": "zup-preporuceno-zadnji-dan", "question": "Ako žalbu pošaljem preporučeno poštom zadnji dan roka, da li je na vrijeme?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-93"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-nepotpun-zahtjev", "question": "Šta organ radi ako je moj zahtjev nepotpun?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-60"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-povlacenje-zahtjeva", "question": "Mogu li povući svoj zahtjev dok postupak traje?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-122"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-svjedok-odbija-odgovor", "question": "Kada svjedok smije odbiti da odgovori na pitanje?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-167"], "tags": ["zup", "keyword"]}
+{"id": "zup-svjedok-ne-dodje", "question": "Kolika je kazna za svjedoka koji se ne odazove pozivu?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-172"], "tags": ["zup", "keyword"]}
+{"id": "zup-vjestacenje", "question": "Kada se u postupku određuje vještak?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-174"], "tags": ["zup", "keyword"]}
+{"id": "zup-uvidjaj", "question": "Kada se vrši uviđaj?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-185"], "tags": ["zup", "keyword"]}
+{"id": "zup-iskljucenje-javnosti", "question": "Može li se javnost isključiti sa usmene rasprave?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-141"], "tags": ["zup", "keyword"]}
+{"id": "zup-skraceni-postupak", "question": "Kada organ može riješiti stvar odmah, bez posebnog ispitnog postupka?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-132"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-pitanje-za-sud", "question": "Šta ako odluka zavisi od pitanja o kojem odlučuje sud?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-135"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-dijelovi-rjesenja", "question": "Koje dijelove mora imati pismeno rješenje?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-197"], "tags": ["zup", "keyword"]}
+{"id": "zup-obrazlozenje-rjesenja", "question": "Šta mora sadržavati obrazloženje rješenja?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-200"], "tags": ["zup", "keyword"]}
+{"id": "zup-nema-pouke", "question": "Šta ako u rješenju nije navedeno kako se mogu žaliti?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-201"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-greska-u-imenu", "question": "Kako se ispravlja greška u imenu u rješenju?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-209"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-privremeno-rjesenje", "question": "Može li organ donijeti privremeno rješenje prije kraja postupka?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-207"], "tags": ["zup", "keyword"]}
+{"id": "zup-konacno-rjesenje", "question": "Kada je rješenje konačno?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-209a"], "tags": ["zup", "keyword"]}
+{"id": "zup-pravosnazno-rjesenje", "question": "Šta znači da je rješenje pravosnažno?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-209b"], "tags": ["zup", "keyword"]}
+{"id": "zup-rok-za-uvjerenje", "question": "U kojem roku organ mora izdati uvjerenje iz službene evidencije?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-162"], "tags": ["zup", "keyword"]}
+{"id": "zup-kazna-za-remecenje-reda", "question": "Kolika je kazna za nekoga ko pravi nered tokom postupka?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-102"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-ko-je-stranka", "question": "Ko može biti stranka u upravnom postupku?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-42"], "tags": ["zup", "keyword"]}
+{"id": "zup-pravo-izjasnjenja", "question": "Moram li dobiti priliku da kažem svoje prije nego što organ donese rješenje?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-10"], "tags": ["zup", "paraphrase"]}
+{"id": "zup-izvrsenje-rjesenja", "question": "Kako se izvršava rješenje iz upravnog postupka?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-263"], "tags": ["zup", "keyword"]}
+{"id": "zup-zalba-na-zakljucak", "question": "Mogu li se posebno žaliti na zaključak?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-212"], "tags": ["zup", "keyword"]}
+{"id": "zup-cirilica-rok-za-zalbu", "question": "У ком року се подноси жалба на рјешење?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-218"], "tags": ["zup", "cyrillic"]}
+{"id": "zup-cirilica-punomocnik", "question": "Ко може бити пуномоћник?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-50"], "tags": ["zup", "cyrillic"]}
+{"id": "zup-bez-kvacica-povrat", "question": "povrat u predjasnje stanje rok", "relevant": ["zakon-o-upravnom-postupku-bih:cl-96"], "tags": ["zup", "no-diacritics"]}
+{"id": "zup-bez-kvacica-zalba", "question": "rok za zalbu na rjesenje", "relevant": ["zakon-o-upravnom-postupku-bih:cl-218"], "tags": ["zup", "no-diacritics"]}
