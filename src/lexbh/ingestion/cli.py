@@ -8,35 +8,23 @@ from itertools import pairwise
 from pathlib import Path
 from typing import NoReturn, TextIO
 
-from pydantic import ValidationError
-
 from lexbh.ingestion.models import (
     Article,
     DiagnosticCode,
     DiagnosticSeverity,
     Jurisdiction,
-    LawMetadata,
-    LawParseError,
     ParsedLaw,
     ParseResult,
     PdfExtraction,
-    PdfExtractionError,
     PointKind,
     StructureKind,
 )
-from lexbh.ingestion.normalize import normalize_text
-from lexbh.ingestion.parser import parse_law
-from lexbh.ingestion.pdf import extract_pdf_text
+from lexbh.ingestion.source import DEFAULT_ENCODING, LawSourceError, build_metadata, read_law
 
 _EXIT_CLEAN = 0
 _EXIT_FINDINGS = 1
 _EXIT_FAILURE = 2
 
-_DEFAULT_ENCODING = "utf-8-sig"
-_PDF_SUFFIX = ".pdf"
-_PDF_ENCODING_LABEL = "not applicable"
-
-_REPLACEMENT_CHARACTER = chr(0xFFFD)
 _MAX_EXCERPT_LENGTH = 100
 _LONGEST_ARTICLE_COUNT = 5
 _MAX_LISTED_GAPS = 20
@@ -72,7 +60,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--encoding",
-        help=f"Python codec name for text files (default: {_DEFAULT_ENCODING}); not for PDFs",
+        help=f"Python codec name for text files (default: {DEFAULT_ENCODING}); not for PDFs",
     )
     parser.add_argument("--articles", action="store_true", help="add a document outline")
     return parser
@@ -86,46 +74,6 @@ def _write(stream: TextIO, text: str) -> None:
 
 def _one_line(text: str) -> str:
     return " ".join(text.split())
-
-
-def _build_metadata(law_id: str, title: str, jurisdiction: str) -> LawMetadata:
-    try:
-        return LawMetadata(law_id=law_id, title=title, jurisdiction=Jurisdiction(jurisdiction))
-    except ValidationError as error:
-        problems = [
-            f"{'.'.join(str(part) for part in item['loc'])}: {item['msg']}"
-            for item in error.errors()
-        ]
-        raise _CliError(f"invalid metadata: {'; '.join(problems)}") from error
-
-
-def _read_text(path: Path, encoding: str) -> str:
-    try:
-        raw = path.read_bytes()
-    except (OSError, ValueError) as error:
-        raise _CliError(f"cannot read {path}: {error}") from error
-    try:
-        text = raw.decode(encoding)
-    except UnicodeError as error:
-        raise _CliError(
-            f"cannot decode {path} as {encoding}: {error}; try --encoding cp1250"
-        ) from error
-    except (LookupError, ValueError) as error:
-        raise _CliError(f"cannot read {path}: unknown encoding {encoding!r}") from error
-
-    normalized = normalize_text(text)
-    position = normalized.find(_REPLACEMENT_CHARACTER)
-    if position >= 0:
-        line = normalized.count("\n", 0, position) + 1
-        raise _CliError(f"{path} contains U+FFFD at line {line}; the text is already damaged")
-    return text
-
-
-def _read_pdf(path: Path) -> PdfExtraction:
-    try:
-        return extract_pdf_text(path)
-    except PdfExtractionError as error:
-        raise _CliError(f"cannot extract text from {path}: {error}") from error
 
 
 def _count_lines(source: str) -> int:
@@ -350,31 +298,19 @@ def _render_report(
 
 
 def _inspect(args: argparse.Namespace) -> int:
-    metadata = _build_metadata(args.law_id, args.title, args.jurisdiction)
-    extraction: PdfExtraction | None = None
-    if args.path.suffix.lower() == _PDF_SUFFIX:
-        if args.encoding is not None:
-            raise _CliError("--encoding applies to text files only, not to PDF files")
-        extraction = _read_pdf(args.path)
-        text = extraction.text
-        encoding = _PDF_ENCODING_LABEL
-    else:
-        encoding = args.encoding if args.encoding is not None else _DEFAULT_ENCODING
-        text = _read_text(args.path, encoding)
     try:
-        result = parse_law(text, metadata)
-    except LawParseError as error:
-        raise _CliError(f"cannot parse {args.path}: {error}") from error
+        metadata = build_metadata(args.law_id, args.title, args.jurisdiction)
+        source = read_law(args.path, metadata, args.encoding)
+    except LawSourceError as error:
+        raise _CliError(str(error)) from error
 
+    result = source.result
     report = _render_report(
-        result, args.path, encoding, outline=args.articles, extraction=extraction
+        result, args.path, source.encoding, outline=args.articles, extraction=source.extraction
     )
     _write(sys.stdout, report)
     has_error = any(item.severity is DiagnosticSeverity.ERROR for item in result.diagnostics)
-    needs_review = extraction is not None and bool(
-        extraction.empty_pages or extraction.unmatched_page_number_candidates
-    )
-    if has_error or result.law.unassigned or needs_review:
+    if has_error or result.law.unassigned or source.needs_review:
         return _EXIT_FINDINGS
     return _EXIT_CLEAN
 

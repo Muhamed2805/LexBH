@@ -1,25 +1,17 @@
 """Integration tests for the Alembic migrations, run in a throwaway database."""
 
 import asyncio
-from pathlib import Path
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
+from tests.integration.conftest import alembic_config
+
 pytestmark = pytest.mark.integration
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def alembic_config(database_url: str) -> Config:
-    config = Config(str(REPO_ROOT / "alembic.ini"))
-    config.attributes["database_url"] = database_url
-    return config
 
 
 async def _scalar(database_url: str, statement: str) -> object:

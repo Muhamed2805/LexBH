@@ -7,8 +7,9 @@ Herzegovina and cites the exact article behind each answer.
 > incomplete, outdated, or wrong. Always check the official text of the law, and consult a
 > qualified lawyer about your situation.
 
-This repository currently contains the project foundation: the API service, database, migrations,
-tests, and CI. Question answering is not built yet.
+This repository currently contains the project foundation (the API service, database, migrations,
+tests, and CI), the law parser, and storage of parsed laws in PostgreSQL. Question answering is not
+built yet.
 
 ## Requirements
 
@@ -77,6 +78,34 @@ and a gazette citation at the end of a consolidated text, are closing text, not 
 | `0`       | No error-severity diagnostics and no unassigned text                          |
 | `1`       | An error-severity diagnostic, unassigned text, or PDF pages to review by hand |
 | `2`       | Usage error, unreadable file, damaged text, bad metadata, or no article       |
+
+## Storing a law in the database
+
+The load command parses a law file in the same way and stores the result in PostgreSQL. Apply the
+migrations first:
+
+```powershell
+docker compose run --rm dev alembic upgrade head
+docker compose run --rm dev python -m lexbh.ingestion.load data/raw/<file>.pdf --law-id <slug> --title "<title>" --jurisdiction BIH
+```
+
+`--gazette-citation`, `--published-on`, and `--effective-from` (dates as `YYYY-MM-DD`) add
+optional metadata.
+
+- A law is stored as a whole in one transaction, together with its structure headings, articles,
+  paragraphs, points, and diagnostics.
+- Each element keeps its character offsets into the stored source text. Before the transaction
+  commits, the database checks that every element matches its span.
+- Loading a law again replaces the stored version. If the parse result has not changed, nothing
+  is written.
+- A law is refused when the parser reports an error-severity diagnostic or unassigned text, or
+  when PDF pages need review.
+
+| Exit code | Meaning                                                                 |
+| --------- | ----------------------------------------------------------------------- |
+| `0`       | Stored, replaced, or unchanged                                          |
+| `1`       | Refused because of parser findings or PDF pages to review               |
+| `2`       | Usage error, unreadable file, bad metadata, or a database error         |
 
 ## Running the API
 

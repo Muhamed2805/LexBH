@@ -1,0 +1,190 @@
+"""Database tables for parsed laws.
+
+Every ``start_offset`` and ``end_offset`` is a character offset into ``laws.source_text``, so
+that each stored element can be cited by its exact span. Elements are deleted together with
+their law. The migrations in ``migrations/versions`` must create exactly these tables.
+"""
+
+from enum import StrEnum
+
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    func,
+)
+
+from lexbh.ingestion.models import (
+    DiagnosticCode,
+    DiagnosticSeverity,
+    Jurisdiction,
+    PointKind,
+    StructureKind,
+)
+
+NAMING_CONVENTION = {
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_N_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+_SHA256_PATTERN = "^[0-9a-f]{64}$"
+_LAW_ID_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$"
+
+
+def _one_of(column: str, values: type[StrEnum]) -> str:
+    listed = ", ".join(f"'{value.value}'" for value in values)
+    return f"{column} IN ({listed})"
+
+
+def _span_checks() -> list[CheckConstraint]:
+    return [
+        CheckConstraint("start_offset >= 0", name="start_offset_not_negative"),
+        CheckConstraint("start_offset <= end_offset", name="offsets_ordered"),
+    ]
+
+
+laws = Table(
+    "laws",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("title", Text, nullable=False),
+    Column("jurisdiction", Text, nullable=False),
+    Column("gazette_citation", Text),
+    Column("published_on", Date),
+    Column("effective_from", Date),
+    Column("source_text", Text, nullable=False),
+    Column("source_sha256", String(64), nullable=False),
+    Column("content_sha256", String(64), nullable=False),
+    Column("preamble", Text, nullable=False),
+    Column("preamble_end", Integer, nullable=False),
+    Column("closing_text", Text, nullable=False),
+    Column("closing_start", Integer, nullable=False),
+    Column("ingested_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint(f"id ~ '{_LAW_ID_PATTERN}'", name="id_is_slug"),
+    CheckConstraint(_one_of("jurisdiction", Jurisdiction), name="jurisdiction_known"),
+    CheckConstraint(f"source_sha256 ~ '{_SHA256_PATTERN}'", name="source_sha256_is_hex"),
+    CheckConstraint(f"content_sha256 ~ '{_SHA256_PATTERN}'", name="content_sha256_is_hex"),
+    CheckConstraint("preamble_end >= 0", name="preamble_end_not_negative"),
+    CheckConstraint("closing_start >= preamble_end", name="closing_after_preamble"),
+)
+
+structure_headings = Table(
+    "structure_headings",
+    metadata,
+    Column("law_id", Text, ForeignKey("laws.id", ondelete="CASCADE"), primary_key=True),
+    Column("position", Integer, primary_key=True),
+    Column("kind", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("title", Text),
+    Column("start_offset", Integer, nullable=False),
+    Column("end_offset", Integer, nullable=False),
+    CheckConstraint("position >= 0", name="position_not_negative"),
+    CheckConstraint(_one_of("kind", StructureKind), name="kind_known"),
+    *_span_checks(),
+)
+
+articles = Table(
+    "articles",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("law_id", Text, ForeignKey("laws.id", ondelete="CASCADE"), nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("number", Integer, nullable=False),
+    Column("suffix", Text),
+    Column("label", Text, nullable=False),
+    Column("title", Text),
+    Column("text", Text, nullable=False),
+    Column("start_offset", Integer, nullable=False),
+    Column("end_offset", Integer, nullable=False),
+    UniqueConstraint("law_id", "position"),
+    # A citation must name one article, so a law never holds two articles with one label.
+    UniqueConstraint("law_id", "number", "suffix", postgresql_nulls_not_distinct=True),
+    CheckConstraint("position >= 0", name="position_not_negative"),
+    CheckConstraint("number >= 0", name="number_not_negative"),
+    *_span_checks(),
+)
+
+article_structure = Table(
+    "article_structure",
+    metadata,
+    Column("article_id", Text, ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True),
+    Column("depth", Integer, primary_key=True),
+    Column("law_id", Text, nullable=False),
+    Column("heading_position", Integer, nullable=False),
+    ForeignKeyConstraint(
+        ["law_id", "heading_position"],
+        ["structure_headings.law_id", "structure_headings.position"],
+        ondelete="CASCADE",
+    ),
+    Index(None, "law_id", "heading_position"),
+    CheckConstraint("depth >= 0", name="depth_not_negative"),
+)
+
+article_paragraphs = Table(
+    "article_paragraphs",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("article_id", Text, ForeignKey("articles.id", ondelete="CASCADE"), nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("number", Integer),
+    Column("text", Text, nullable=False),
+    Column("start_offset", Integer, nullable=False),
+    Column("end_offset", Integer, nullable=False),
+    UniqueConstraint("article_id", "position"),
+    CheckConstraint("position >= 0", name="position_not_negative"),
+    *_span_checks(),
+)
+
+article_points = Table(
+    "article_points",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column(
+        "paragraph_id",
+        Text,
+        ForeignKey("article_paragraphs.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("position", Integer, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("text", Text, nullable=False),
+    Column("start_offset", Integer, nullable=False),
+    Column("end_offset", Integer, nullable=False),
+    UniqueConstraint("paragraph_id", "position"),
+    CheckConstraint("position >= 0", name="position_not_negative"),
+    CheckConstraint(_one_of("kind", PointKind), name="kind_known"),
+    *_span_checks(),
+)
+
+law_diagnostics = Table(
+    "law_diagnostics",
+    metadata,
+    Column("law_id", Text, ForeignKey("laws.id", ondelete="CASCADE"), primary_key=True),
+    Column("position", Integer, primary_key=True),
+    Column("code", Text, nullable=False),
+    Column("severity", Text, nullable=False),
+    Column("message", Text, nullable=False),
+    Column("line", Integer, nullable=False),
+    Column("source_offset", Integer, nullable=False),
+    CheckConstraint("position >= 0", name="position_not_negative"),
+    CheckConstraint(_one_of("code", DiagnosticCode), name="code_known"),
+    CheckConstraint(_one_of("severity", DiagnosticSeverity), name="severity_known"),
+    CheckConstraint("line >= 1", name="line_positive"),
+    CheckConstraint("source_offset >= 0", name="source_offset_not_negative"),
+)
