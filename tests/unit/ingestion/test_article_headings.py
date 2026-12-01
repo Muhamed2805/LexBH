@@ -111,6 +111,53 @@ def test_body_text_directly_above_heading_is_not_a_title() -> None:
     assert articles[0].text.endswith("nastavlja bez interpunkcije")
 
 
+def after_open_text(last_line: str, title: str = "Drugi naslov", first: str = "Prvi naslov") -> str:
+    """Two articles; the first one ends with ``last_line`` and no full stop. The text is 30 wide."""
+    return f"{first}\nČlan 1.\n{'w' * 30}\n{last_line}\n{title}\nČlan 2.\n{BODY}"
+
+
+@pytest.mark.parametrize("last_line", ["kraj bez tačke", "k" * 24])
+def test_title_above_follows_an_article_without_a_final_stop(last_line: str) -> None:
+    articles = parse(after_open_text(last_line)).law.articles
+
+    assert articles[1].title == "Drugi naslov"
+    assert articles[1].text.startswith("Drugi naslov\nČlan 2.")
+    assert articles[0].text.endswith(last_line)
+
+
+def test_title_after_open_text_may_stand_above_a_blank_line() -> None:
+    articles = parse(after_open_text("kraj bez tačke", "Drugi naslov\n")).law.articles
+
+    assert articles[1].title == "Drugi naslov"
+
+
+@pytest.mark.parametrize(
+    ("last_line", "title", "first"),
+    [
+        pytest.param("k" * 25, "Drugi naslov", "Prvi naslov", id="first word would not fit"),
+        pytest.param("kraj sa zarezom,", "Drugi naslov", "Prvi naslov", id="sentence goes on"),
+        pytest.param("kraj bez tačke", "drugi red", "Prvi naslov", id="lowercase line"),
+        pytest.param("kraj bez tačke", "(1) Drugi stav", "Prvi naslov", id="paragraph marker"),
+        pytest.param("kraj bez tačke", "Druga rečenica.", "Prvi naslov", id="line ends a sentence"),
+        pytest.param("kraj bez tačke", "Drugi naslov", "Uvodni tekst.", id="no title above yet"),
+        pytest.param("", "Druga rečenica.", "Prvi naslov", id="sentence after a blank line"),
+    ],
+)
+def test_line_after_open_text_stays_in_the_body(last_line: str, title: str, first: str) -> None:
+    articles = parse(after_open_text(last_line, title, first)).law.articles
+
+    assert articles[1].title is None
+    assert articles[0].text.endswith(title)
+
+
+def test_line_after_a_heading_with_its_title_is_not_read_twice() -> None:
+    text = f"Prvi naslov\nČlan 1.\n{BODY}\n\nČlan 2. Drugi naslov\nTreći naslov\nČlan 3.\n{BODY}"
+
+    articles = parse(text).law.articles
+
+    assert [article.title for article in articles] == ["Prvi naslov", "Drugi naslov", None]
+
+
 @pytest.mark.parametrize(
     "line",
     [

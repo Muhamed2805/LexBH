@@ -9,7 +9,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
+from lexbh.storage import store_law
 from tests.integration.conftest import alembic_config
+from tests.unit.ingestion.helpers import parse
 
 pytestmark = pytest.mark.integration
 
@@ -72,3 +74,40 @@ def test_upgrade_works_again_after_downgrade(temporary_database_url: str) -> Non
     command.upgrade(config, "head")
 
     assert vector_extension_exists(temporary_database_url)
+
+
+async def _store_fictional_law_with_title_after_open_text(database_url: str) -> None:
+    source = (
+        "Prvi naslov\nČlan 1.\nIzmišljena odredba u dugom redu\nbez tačke\n"
+        "Drugi naslov\nČlan 2.\nDruga izmišljena odredba."
+    )
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    try:
+        await store_law(engine, parse(source))
+    finally:
+        await engine.dispose()
+
+
+async def _execute(database_url: str, statement: str) -> None:
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(text(statement))
+    finally:
+        await engine.dispose()
+
+
+def test_downgrade_keeps_diagnostics_the_older_schema_cannot_hold(
+    temporary_database_url: str,
+) -> None:
+    config = alembic_config(temporary_database_url)
+    command.upgrade(config, "0004")
+    asyncio.run(_store_fictional_law_with_title_after_open_text(temporary_database_url))
+
+    with pytest.raises(RuntimeError, match=r"^1 stored diagnostics use TITLE_AFTER_OPEN_TEXT;"):
+        command.downgrade(config, "0003")
+    assert current_revision(temporary_database_url) == "0004"
+
+    asyncio.run(_execute(temporary_database_url, "DELETE FROM laws"))
+    command.downgrade(config, "0003")
+    assert current_revision(temporary_database_url) == "0003"

@@ -164,7 +164,12 @@ def test_migration_values_match_the_models() -> None:
     assert tuple(item.value for item in StructureKind) == migration._STRUCTURE_KINDS
     assert tuple(item.value for item in PointKind) == migration._POINT_KINDS
     assert tuple(item.value for item in DiagnosticSeverity) == migration._SEVERITIES
-    assert tuple(item.value for item in DiagnosticCode) == migration._DIAGNOSTIC_CODES
+    latest = load_migration("0004_title_after_open_text")
+    assert latest._PREVIOUS_CODES == migration._DIAGNOSTIC_CODES
+    assert tuple(item.value for item in DiagnosticCode) == (
+        *latest._PREVIOUS_CODES,
+        latest._NEW_CODE,
+    )
 
 
 def test_content_hash_tracks_chunking(monkeypatch: pytest.MonkeyPatch) -> None:

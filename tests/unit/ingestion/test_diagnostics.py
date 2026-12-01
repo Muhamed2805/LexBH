@@ -56,6 +56,13 @@ CASES = [
         "Član 1.\n„Član 7a.\nIzmišljeni dodani tekst.“",
         2,
     ),
+    (
+        DiagnosticCode.TITLE_AFTER_OPEN_TEXT,
+        DiagnosticSeverity.WARNING,
+        "Prvi naslov\nČlan 1.\nIzmišljena odredba u dugom redu\nbez tačke\n"
+        "Drugi naslov\nČlan 2.\nDruga.",
+        5,
+    ),
 ]
 
 

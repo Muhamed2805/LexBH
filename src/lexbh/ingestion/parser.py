@@ -252,6 +252,7 @@ _SEVERITIES = {
     DiagnosticCode.UNASSIGNED_TEXT: DiagnosticSeverity.WARNING,
     DiagnosticCode.UNTERMINATED_QUOTE: DiagnosticSeverity.WARNING,
     DiagnosticCode.QUOTED_HEADING: DiagnosticSeverity.WARNING,
+    DiagnosticCode.TITLE_AFTER_OPEN_TEXT: DiagnosticSeverity.WARNING,
 }
 
 
@@ -290,6 +291,7 @@ class _ArticleDraft:
     heading_index: int
     body_index: int
     paragraph_column: int | None
+    title_after_open_text: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -327,6 +329,7 @@ class _ScanState:
     consumed_through: int = -1
     follows_structure: bool = False
     has_article: bool = False
+    has_title_above: bool = False
     last_section_number: int = 0
     last_subsection: str | None = None
 
@@ -555,6 +558,18 @@ def _scan(lines: list[_Line], law_title: str, diagnostics: list[ParseDiagnostic]
         article = _match_article(lines, index, state)
         if article is not None:
             events.append(article)
+            if article.title_after_open_text:
+                message = (
+                    f"The line above {_article_label(article)} was read as its title, although "
+                    "the text before it ends without punctuation."
+                )
+                diagnostics.append(
+                    _diagnostic(
+                        DiagnosticCode.TITLE_AFTER_OPEN_TEXT, message, lines[article.first_index]
+                    )
+                )
+            if article.first_index < article.heading_index:
+                state.has_title_above = True
             index = article.body_index
             state.consumed_through = index - 1
             state.follows_structure = False
@@ -640,10 +655,15 @@ def _match_article(lines: list[_Line], index: int, state: _ScanState) -> _Articl
         below = _title_below(lines, body_index)
         if below is not None:
             title, body_index = below
+    after_open_text = False
     if title is None:
         above = _title_above(lines, index, state)
         if above is not None:
             title, first_index = above
+        else:
+            title_index = _title_after_open_text(lines, index, state)
+            if title_index is not None:
+                title, first_index, after_open_text = lines[title_index].content, title_index, True
 
     raw_suffix = heading.raw_suffix
     return _ArticleDraft(
@@ -655,6 +675,7 @@ def _match_article(lines: list[_Line], index: int, state: _ScanState) -> _Articl
         heading_index=index,
         body_index=body_index,
         paragraph_column=heading.paragraph_column,
+        title_after_open_text=after_open_text,
     )
 
 
@@ -833,6 +854,34 @@ def _title_above(
     ):
         return None
     return " ".join(line.content for line in block), first
+
+
+def _title_after_open_text(lines: list[_Line], heading_index: int, state: _ScanState) -> int | None:
+    """Find a one-line title above a heading when the article before it lacks a final full stop.
+
+    Some sources leave out the full stop at the end of an article, so the title of the next
+    article seems to continue its last sentence. The line is still a title when the law already
+    puts titles above headings, the line looks like a title, and its first word would have fit on
+    the line before it. A sentence that went on would have used that space, so the line before it
+    ends a paragraph. Returns the index of the title line.
+    """
+    floor = state.consumed_through
+    last = heading_index - 1
+    while last > floor and lines[last].is_blank:
+        last -= 1
+    if not state.has_title_above or last - 1 <= floor:
+        return None
+    title, before = lines[last], lines[last - 1]
+    if (
+        before.is_blank
+        or before.content[-1] in _TERMINAL_PUNCTUATION
+        or not title.content[0].isupper()
+        or not _is_title_line(title)
+    ):
+        return None
+    width = max(len(line.content) for line in lines[floor + 1 : last])
+    first_word = title.content.split(maxsplit=1)[0]
+    return last if len(before.content) + 1 + len(first_word) <= width else None
 
 
 def _structure_parts(content: str) -> _StructureParts | None:
