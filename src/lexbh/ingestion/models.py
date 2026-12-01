@@ -14,6 +14,10 @@ class LawParseError(ValueError):
     """Raised when a text contains no article."""
 
 
+class PdfExtractionError(ValueError):
+    """Raised when a PDF cannot be turned into trustworthy text."""
+
+
 class Jurisdiction(StrEnum):
     BIH = "BIH"
     FBIH = "FBIH"
@@ -158,3 +162,16 @@ class ParsedLaw(_FrozenModel):
 class ParseResult(_FrozenModel):
     law: ParsedLaw
     diagnostics: tuple[ParseDiagnostic, ...]
+
+
+PageNumber = Annotated[int, Field(ge=1)]
+
+
+class PdfExtraction(_FrozenModel):
+    """Text extracted from the text layer of a PDF. Page numbers in the tuples are 1-based."""
+
+    text: str
+    page_count: Annotated[int, Field(ge=1)]
+    removed_page_numbers: Annotated[int, Field(ge=0)]
+    empty_pages: tuple[PageNumber, ...]
+    unmatched_page_number_candidates: tuple[PageNumber, ...]

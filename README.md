@@ -49,7 +49,8 @@ automatically.
 
 ## Inspecting a local law file
 
-The inspection tool shows how the parser reads a law text file. It only reads its input.
+The inspection tool shows how the parser reads a law file, either a `.txt` file or a `.pdf`
+file. It only reads its input.
 
 Real law texts stay in `data/raw/`, which is gitignored. They must never be committed.
 
@@ -57,14 +58,17 @@ Real law texts stay in `data/raw/`, which is gitignored. They must never be comm
 docker compose run --rm --no-deps dev python -m lexbh.ingestion.cli data/raw/<file>.txt --law-id <slug> --title "<title>" --jurisdiction BIH
 ```
 
-Add `--articles` for a document outline. Files are read as UTF-8 by default, so use
+Add `--articles` for a document outline. Text files are read as UTF-8 by default, so use
 `--encoding cp1250` for older Windows files.
 
-| Exit code | Meaning                                                                 |
-| --------- | ----------------------------------------------------------------------- |
-| `0`       | No error-severity diagnostics and no unassigned text                    |
-| `1`       | At least one error-severity diagnostic, or unassigned text              |
-| `2`       | Usage error, unreadable file, damaged text, bad metadata, or no article |
+A PDF is read from its text layer, and printed page numbers are removed. Scanned PDFs (which
+would need OCR) and multi-column layouts are not supported.
+
+| Exit code | Meaning                                                                       |
+| --------- | ----------------------------------------------------------------------------- |
+| `0`       | No error-severity diagnostics and no unassigned text                          |
+| `1`       | An error-severity diagnostic, unassigned text, or PDF pages to review by hand |
+| `2`       | Usage error, unreadable file, damaged text, bad metadata, or no article       |
 
 ## Running the API
 

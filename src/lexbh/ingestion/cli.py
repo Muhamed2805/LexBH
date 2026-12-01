@@ -1,4 +1,4 @@
-"""Inspect how the parser reads a local law text file. This tool only reads its input."""
+"""Inspect how the parser reads a local law file, as text or PDF. This tool only reads its input."""
 
 import argparse
 import sys
@@ -19,15 +19,22 @@ from lexbh.ingestion.models import (
     LawParseError,
     ParsedLaw,
     ParseResult,
+    PdfExtraction,
+    PdfExtractionError,
     PointKind,
     StructureKind,
 )
 from lexbh.ingestion.normalize import normalize_text
 from lexbh.ingestion.parser import parse_law
+from lexbh.ingestion.pdf import extract_pdf_text
 
 _EXIT_CLEAN = 0
 _EXIT_FINDINGS = 1
 _EXIT_FAILURE = 2
+
+_DEFAULT_ENCODING = "utf-8-sig"
+_PDF_SUFFIX = ".pdf"
+_PDF_ENCODING_LABEL = "not applicable"
 
 _REPLACEMENT_CHARACTER = chr(0xFFFD)
 _MAX_EXCERPT_LENGTH = 100
@@ -48,10 +55,13 @@ class _ArgumentParser(argparse.ArgumentParser):
 def _build_parser() -> argparse.ArgumentParser:
     parser = _ArgumentParser(
         prog="python -m lexbh.ingestion.cli",
-        description="Show how the LexBH parser reads a law text file.",
+        description=(
+            "Show how the LexBH parser reads a law file. A .pdf file is read from its text "
+            "layer; scanned PDFs and multi-column layouts are not supported."
+        ),
         allow_abbrev=False,
     )
-    parser.add_argument("path", type=Path, help="text file to inspect")
+    parser.add_argument("path", type=Path, help="text or .pdf file to inspect")
     parser.add_argument("--law-id", required=True, help="lowercase slug of the law")
     parser.add_argument("--title", required=True, help="official title of the law")
     parser.add_argument(
@@ -61,7 +71,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="jurisdiction of the law",
     )
     parser.add_argument(
-        "--encoding", default="utf-8-sig", help="Python codec name (default: utf-8-sig)"
+        "--encoding",
+        help=f"Python codec name for text files (default: {_DEFAULT_ENCODING}); not for PDFs",
     )
     parser.add_argument("--articles", action="store_true", help="add a document outline")
     return parser
@@ -108,6 +119,13 @@ def _read_text(path: Path, encoding: str) -> str:
         line = normalized.count("\n", 0, position) + 1
         raise _CliError(f"{path} contains U+FFFD at line {line}; the text is already damaged")
     return text
+
+
+def _read_pdf(path: Path) -> PdfExtraction:
+    try:
+        return extract_pdf_text(path)
+    except PdfExtractionError as error:
+        raise _CliError(f"cannot extract text from {path}: {error}") from error
 
 
 def _count_lines(source: str) -> int:
@@ -163,6 +181,19 @@ def _file_section(path: Path, encoding: str, source: str) -> list[str]:
             f"encoding: {encoding}",
             f"characters: {len(source)}",
             f"lines: {_count_lines(source)}",
+        ],
+    )
+
+
+def _pdf_section(extraction: PdfExtraction) -> list[str]:
+    return _section(
+        "PDF extraction",
+        [
+            f"pages: {extraction.page_count}",
+            f"page numbers removed: {extraction.removed_page_numbers}",
+            f"empty pages: {_joined_or_none(extraction.empty_pages)}",
+            "unmatched page number candidates: "
+            f"{_joined_or_none(extraction.unmatched_page_number_candidates)}",
         ],
     )
 
@@ -290,10 +321,18 @@ def _outline_section(law: ParsedLaw) -> list[str]:
     return _section("Outline", [row for _, row in sorted(rows, key=lambda item: item[0])])
 
 
-def _render_report(result: ParseResult, path: Path, encoding: str, *, outline: bool) -> str:
+def _render_report(
+    result: ParseResult,
+    path: Path,
+    encoding: str,
+    *,
+    outline: bool,
+    extraction: PdfExtraction | None = None,
+) -> str:
     law = result.law
     lines = [
         *_file_section(path, encoding, law.source_text),
+        *(_pdf_section(extraction) if extraction is not None else []),
         *_articles_section(law),
         *_paragraphs_section(law),
         *_points_section(law),
@@ -309,16 +348,32 @@ def _render_report(result: ParseResult, path: Path, encoding: str, *, outline: b
 
 def _inspect(args: argparse.Namespace) -> int:
     metadata = _build_metadata(args.law_id, args.title, args.jurisdiction)
-    text = _read_text(args.path, args.encoding)
+    extraction: PdfExtraction | None = None
+    if args.path.suffix.lower() == _PDF_SUFFIX:
+        if args.encoding is not None:
+            raise _CliError("--encoding applies to text files only, not to PDF files")
+        extraction = _read_pdf(args.path)
+        text = extraction.text
+        encoding = _PDF_ENCODING_LABEL
+    else:
+        encoding = args.encoding if args.encoding is not None else _DEFAULT_ENCODING
+        text = _read_text(args.path, encoding)
     try:
         result = parse_law(text, metadata)
     except LawParseError as error:
         raise _CliError(f"cannot parse {args.path}: {error}") from error
 
-    report = _render_report(result, args.path, args.encoding, outline=args.articles)
+    report = _render_report(
+        result, args.path, encoding, outline=args.articles, extraction=extraction
+    )
     _write(sys.stdout, report)
     has_error = any(item.severity is DiagnosticSeverity.ERROR for item in result.diagnostics)
-    return _EXIT_FINDINGS if has_error or result.law.unassigned else _EXIT_CLEAN
+    needs_review = extraction is not None and bool(
+        extraction.empty_pages or extraction.unmatched_page_number_candidates
+    )
+    if has_error or result.law.unassigned or needs_review:
+        return _EXIT_FINDINGS
+    return _EXIT_CLEAN
 
 
 def main(argv: Sequence[str] | None = None) -> int:

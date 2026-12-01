@@ -9,6 +9,7 @@ import pytest
 
 from lexbh.ingestion.cli import main
 from tests.unit.ingestion.helpers import CYRILLIC_FIXTURE, LATIN_FIXTURE
+from tests.unit.ingestion.pdf_builder import Text, build_pdf
 
 METADATA_ARGS = ["--law-id", "fiktivni-zakon", "--title", "Fiktivni zakon", "--jurisdiction", "BIH"]
 FICTIONAL_LAW = "Član 1.\nIzmišljeni tekst o zvonima.\n\nČlan 2.\nŠesto izmišljeno zvono.\n"
@@ -414,6 +415,107 @@ def test_stdout_that_cannot_encode_the_text_does_not_crash(
 
     stream.flush()
     assert "Član 1".encode("ascii", "backslashreplace") in buffer.getvalue()
+
+
+def fictional_pdf_pages(*, second_page_number: str = "2") -> list[list[Text]]:
+    return [
+        [
+            Text(50, 780, "FIKTIVNI ZAKON O ZVONIMA"),
+            Text(50, 740, "Član 1."),
+            Text(50, 726, "Izmišljena odredba o zvonima."),
+            Text(300, 40, "1"),
+        ],
+        [
+            Text(50, 780, "Član 2."),
+            Text(50, 766, "Izmišljena završna odredba."),
+            Text(300, 40, second_page_number),
+        ],
+    ]
+
+
+def write_pdf(tmp_path: Path, pages: list[list[Text]], name: str = "fiktivni_zakon.pdf") -> Path:
+    path = tmp_path / name
+    path.write_bytes(build_pdf(pages))
+    return path
+
+
+@pytest.mark.parametrize("name", ["fiktivni_zakon.pdf", "FIKTIVNI_ZAKON.PDF"])
+def test_pdf_report_exits_clean(
+    name: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(write_pdf(tmp_path, fictional_pdf_pages(), name)) == 0
+
+    report = capsys.readouterr().out
+    assert "encoding: not applicable" in section(report, "File")
+    assert section(report, "PDF extraction") == [
+        "pages: 2",
+        "page numbers removed: 2",
+        "empty pages: none",
+        "unmatched page number candidates: none",
+    ]
+    assert "count: 2" in section(report, "Articles")
+
+
+def test_pdf_section_follows_the_file_section(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(write_pdf(tmp_path, fictional_pdf_pages()))
+    lines = capsys.readouterr().out.splitlines()
+
+    assert lines.index("PDF extraction") == lines.index("Articles") - 6
+    assert lines.index("File") < lines.index("PDF extraction")
+
+
+def test_text_report_has_no_pdf_section(capsys: pytest.CaptureFixture[str]) -> None:
+    run(LATIN_FIXTURE)
+    report = capsys.readouterr().out
+
+    assert "PDF extraction" not in report.splitlines()
+    assert "encoding: utf-8-sig" in section(report, "File")
+
+
+def test_pdf_with_an_empty_page_exits_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    first, second = fictional_pdf_pages()
+
+    assert run(write_pdf(tmp_path, [first, [], second])) == 1
+
+    assert "empty pages: 2" in section(capsys.readouterr().out, "PDF extraction")
+
+
+def test_pdf_with_an_unmatched_page_number_exits_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pages = [*fictional_pdf_pages(), [Text(50, 700, "Izmišljeni dodatak."), Text(300, 40, "9")]]
+
+    assert run(write_pdf(tmp_path, pages)) == 1
+
+    rows = section(capsys.readouterr().out, "PDF extraction")
+    assert "unmatched page number candidates: 3" in rows
+
+
+def test_invalid_pdf_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "fiktivni_zakon.pdf"
+    path.write_bytes(b"Ovo nije PDF.")
+
+    assert run(path) == 2
+
+    error = assert_single_line_failure(capsys)
+    assert str(path) in error
+    assert "not a valid PDF" in error
+
+
+def test_pdf_without_text_layer_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run(write_pdf(tmp_path, [[]])) == 2
+
+    assert "OCR" in assert_single_line_failure(capsys)
+
+
+def test_encoding_with_a_pdf_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = write_pdf(tmp_path, fictional_pdf_pages())
+
+    assert run(path, "--encoding", "utf-8") == 2
+
+    assert "--encoding" in assert_single_line_failure(capsys)
 
 
 def test_tool_writes_no_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

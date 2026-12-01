@@ -12,6 +12,8 @@ from lexbh.ingestion.models import (
     ParseDiagnostic,
     ParsedLaw,
     ParseResult,
+    PdfExtraction,
+    PdfExtractionError,
     PointKind,
     StructureHeading,
     StructureKind,
@@ -19,6 +21,7 @@ from lexbh.ingestion.models import (
 )
 from lexbh.ingestion.normalize import normalize_text
 from lexbh.ingestion.parser import parse_law
+from lexbh.ingestion.pdf import extract_pdf_text
 
 __all__ = [
     "Article",
@@ -32,10 +35,13 @@ __all__ = [
     "ParseDiagnostic",
     "ParseResult",
     "ParsedLaw",
+    "PdfExtraction",
+    "PdfExtractionError",
     "PointKind",
     "StructureHeading",
     "StructureKind",
     "UnassignedSpan",
+    "extract_pdf_text",
     "normalize_text",
     "parse_law",
 ]
