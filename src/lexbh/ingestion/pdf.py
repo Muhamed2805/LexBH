@@ -1,21 +1,32 @@
 """Extract the text layer of a law published as a PDF.
 
 The text is rebuilt from the positions of its lines, top to bottom, so that the reading order
-follows the printed page. Printed page numbers are removed. Nothing else in the text is changed:
-there is no OCR, no hyphenation repair, and no support for multi-column layouts.
+follows the printed page. Printed page numbers and footnotes are removed, and so are the
+superscript numbers that refer to those footnotes. Nothing else in the text is changed: there is
+no OCR, no hyphenation repair, and no support for multi-column layouts.
 """
 
 import re
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+from statistics import median_low
 
 from pdfminer.high_level import extract_pages
-from pdfminer.layout import LAParams, LTComponent, LTContainer, LTPage, LTTextLine
+from pdfminer.layout import (
+    LAParams,
+    LTAnno,
+    LTChar,
+    LTComponent,
+    LTContainer,
+    LTCurve,
+    LTPage,
+    LTTextLine,
+)
 from pdfminer.pdfdocument import PDFEncryptionError, PDFPasswordIncorrect
 
-from lexbh.ingestion.models import PdfExtraction, PdfExtractionError
+from lexbh.ingestion.models import PdfExtraction, PdfExtractionError, PdfFootnote
 
 # A large character margin keeps justified lines whole. A text layout without box flow keeps
 # lines apart, so that this module, not pdfminer, decides the reading order.
@@ -33,24 +44,58 @@ _PAGE_NUMBER_RE = re.compile(r"[0-9]{1,4}")
 # A non-zero difference between printed and real page numbers needs this many agreeing pages.
 _MIN_PAGES_FOR_OFFSET = 2
 
+# A digit is a superscript when it is smaller than this share of the largest character on its
+# line and its bottom lies above the bottom of the other characters by this share of that size.
+_SUPERSCRIPT_SIZE_RATIO = 0.8
+_SUPERSCRIPT_RISE_RATIO = 0.15
+# A footnote separator is a thin rule that starts at the left text margin and is at most this
+# share of the page wide. Lines below it are footnotes when the first one opens with a
+# superscript number.
+_RULE_MAX_THICKNESS = 1.5
+_RULE_MIN_WIDTH = 36.0
+_RULE_MAX_WIDTH_RATIO = 0.5
+_MARGIN_TOLERANCE = 3.0
+
 _SPACE_RUN_RE = re.compile("[ \t\N{NO-BREAK SPACE}]+")
 _DAMAGE_RE = re.compile(r"\(cid:\d+\)|" + chr(0xFFFD))
 _PAGE_SEPARATOR = "\n\n"
+_NOTHING: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class _Piece:
+    text: str
+    superscript: bool
 
 
 @dataclass(frozen=True)
 class _VisualLine:
+    """One printed line. ``segments`` holds the characters of each pdfminer line in it."""
+
     text: str
     baseline: float
     height: float
+    top: float
+    left: float
+    segments: tuple[tuple[_Piece, ...], ...]
+
+
+@dataclass(frozen=True)
+class _Rule:
+    x0: float
+    x1: float
+    y0: float
+    y1: float
 
 
 @dataclass(frozen=True)
 class _Page:
     number: int
     bottom: float
+    width: float
     height: float
     lines: tuple[_VisualLine, ...]
+    rules: tuple[_Rule, ...]
 
 
 @dataclass(frozen=True)
@@ -75,8 +120,11 @@ def extract_pdf_text(path: Path) -> PdfExtraction:
     removed = _choose_page_numbers(pages)
     page_texts: list[str] = []
     empty_pages: list[int] = []
+    footnotes: list[PdfFootnote] = []
     for page in pages:
         kept = [line for line in page.lines if id(line) not in removed.removed_ids]
+        kept, page_footnotes = _remove_footnotes(page, kept)
+        footnotes.extend(page_footnotes)
         if kept:
             page_texts.append(_page_text(kept))
         else:
@@ -92,6 +140,7 @@ def extract_pdf_text(path: Path) -> PdfExtraction:
         removed_page_numbers=len(removed.removed_ids),
         empty_pages=tuple(empty_pages),
         unmatched_page_number_candidates=removed.unmatched_pages,
+        footnotes=tuple(footnotes),
     )
 
 
@@ -106,8 +155,10 @@ def _read_pages(path: Path) -> list[_Page]:
                 _Page(
                     number=number,
                     bottom=page.y0,
+                    width=page.width,
                     height=page.height,
                     lines=_visual_lines(page),
+                    rules=tuple(_rules(page)),
                 )
                 for number, page in enumerate(extract_pages(handle, laparams=_LAYOUT), 1)
             ]
@@ -130,6 +181,16 @@ def _text_lines(container: LTContainer[LTComponent]) -> Iterator[LTTextLine]:
             yield from _text_lines(item)
 
 
+def _rules(container: LTContainer[LTComponent]) -> Iterator[_Rule]:
+    """Yield every thin horizontal rule, including rules inside figures."""
+    for item in container:
+        if isinstance(item, LTCurve):
+            if item.height <= _RULE_MAX_THICKNESS and item.width >= _RULE_MIN_WIDTH:
+                yield _Rule(item.x0, item.x1, item.y0, item.y1)
+        elif isinstance(item, LTContainer):
+            yield from _rules(item)
+
+
 def _visual_lines(page: LTPage) -> tuple[_VisualLine, ...]:
     lines = sorted(_text_lines(page), key=lambda line: (-round(line.y1), line.x0))
     groups: list[list[LTTextLine]] = []
@@ -142,12 +203,137 @@ def _visual_lines(page: LTPage) -> tuple[_VisualLine, ...]:
     visual: list[_VisualLine] = []
     for group in groups:
         group.sort(key=lambda line: line.x0)
-        joined = " ".join(line.get_text().strip() for line in group)
-        text = _SPACE_RUN_RE.sub(" ", joined).strip()
+        segments = _segments(group)
+        text = _render(segments, _NOTHING)
         if text:
-            height = max(line.height for line in group)
-            visual.append(_VisualLine(text=text, baseline=group[0].y0, height=height))
+            visual.append(
+                _VisualLine(
+                    text=text,
+                    baseline=group[0].y0,
+                    height=max(line.height for line in group),
+                    top=max(line.y1 for line in group),
+                    left=min(line.x0 for line in group),
+                    segments=segments,
+                )
+            )
     return tuple(visual)
+
+
+def _segments(group: list[LTTextLine]) -> tuple[tuple[_Piece, ...], ...]:
+    """Split each pdfminer line of a visual line into characters, marking superscript digits."""
+    characters = [item for line in group for item in line if isinstance(item, LTChar)]
+    largest = max((character.size for character in characters), default=0.0)
+    full_size = [
+        character.y0
+        for character in characters
+        if character.size >= largest * _SUPERSCRIPT_SIZE_RATIO
+    ]
+    floor = median_low(full_size) if full_size else 0.0
+
+    def is_superscript(character: LTChar) -> bool:
+        return (
+            character.get_text().isdigit()
+            and character.size < largest * _SUPERSCRIPT_SIZE_RATIO
+            and character.y0 > floor + largest * _SUPERSCRIPT_RISE_RATIO
+        )
+
+    return tuple(
+        tuple(
+            _Piece(item.get_text(), isinstance(item, LTChar) and is_superscript(item))
+            for item in line
+            if isinstance(item, LTChar | LTAnno)
+        )
+        for line in group
+    )
+
+
+def _render(segments: tuple[tuple[_Piece, ...], ...], dropped: frozenset[str]) -> str:
+    """Join the segments of a line, leaving out superscript numbers that are in ``dropped``."""
+    parts: list[str] = []
+    for segment in segments:
+        kept: list[str] = []
+        run: list[str] = []
+        for piece in (*segment, _Piece("", superscript=False)):
+            if piece.superscript:
+                run.append(piece.text)
+                continue
+            if run and "".join(run) not in dropped:
+                kept.extend(run)
+            run = []
+            kept.append(piece.text)
+        parts.append("".join(kept).strip())
+    return _SPACE_RUN_RE.sub(" ", " ".join(parts)).strip()
+
+
+def _leading_label(line: _VisualLine) -> str | None:
+    """Return the superscript number that opens a line, as in a footnote."""
+    digits: list[str] = []
+    for piece in line.segments[0] if line.segments else ():
+        if piece.superscript:
+            digits.append(piece.text)
+        elif digits or not piece.text.isspace():
+            break
+    return "".join(digits) or None
+
+
+def _crosses_text(rule: _Rule, lines: tuple[_VisualLine, ...]) -> bool:
+    """Report whether a rule lies within the height of a line, as an underline does."""
+    return any(line.baseline <= rule.y1 and rule.y0 <= line.top for line in lines)
+
+
+def _first_footnote_line(page: _Page) -> int | None:
+    """Find the first line below a footnote separator, if the page has one."""
+    if not page.lines:
+        return None
+    margin = min(line.left for line in page.lines)
+    for rule in sorted(page.rules, key=lambda item: -item.y1):
+        if (
+            abs(rule.x0 - margin) > _MARGIN_TOLERANCE
+            or rule.x1 - rule.x0 > page.width * _RULE_MAX_WIDTH_RATIO
+            or _crosses_text(rule, page.lines)
+        ):
+            continue
+        below = next((index for index, line in enumerate(page.lines) if line.top <= rule.y0), None)
+        if below is not None and _leading_label(page.lines[below]) is not None:
+            return below
+    return None
+
+
+def _remove_footnotes(
+    page: _Page, kept: list[_VisualLine]
+) -> tuple[list[_VisualLine], list[PdfFootnote]]:
+    """Move footnotes out of the kept lines and drop the superscript numbers that cite them.
+
+    Page number candidates stay where they are, so that the page number rule alone decides them.
+    """
+    first = _first_footnote_line(page)
+    if first is None:
+        return kept, []
+    candidates = {id(candidate.line) for candidate in _candidates(page)}
+    notes = {id(line) for line in page.lines[first:] if id(line) not in candidates}
+
+    drafts: list[tuple[str, list[str]]] = []
+    for line in page.lines[first:]:
+        if id(line) not in notes:
+            continue
+        label = _leading_label(line)
+        if label is not None:
+            drafts.append((label, [_render(line.segments, frozenset({label}))]))
+        elif drafts:
+            drafts[-1][1].append(line.text)
+    labels = frozenset(label for label, _ in drafts)
+
+    body: list[_VisualLine] = []
+    for line in kept:
+        if id(line) in notes:
+            continue
+        text = _render(line.segments, labels)
+        if text:
+            body.append(replace(line, text=text))
+    footnotes = [
+        PdfFootnote(page=page.number, label=label, text="\n".join(texts)) for label, texts in drafts
+    ]
+    return body, footnotes
 
 
 def _check_damage(page: _Page) -> None:

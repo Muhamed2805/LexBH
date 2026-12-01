@@ -194,6 +194,9 @@ def _pdf_section(extraction: PdfExtraction) -> list[str]:
             f"empty pages: {_joined_or_none(extraction.empty_pages)}",
             "unmatched page number candidates: "
             f"{_joined_or_none(extraction.unmatched_page_number_candidates)}",
+            f"footnotes removed: {len(extraction.footnotes)}",
+            "footnote pages: "
+            f"{_joined_or_none(sorted({note.page for note in extraction.footnotes}))}",
         ],
     )
 

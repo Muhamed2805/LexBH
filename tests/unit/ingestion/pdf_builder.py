@@ -31,7 +31,21 @@ class Text:
     in_figure: bool = False
 
 
-def build_pdf(pages: Sequence[Sequence[Text]], *, encrypted: bool = False) -> bytes:
+@dataclass(frozen=True)
+class Rule:
+    """A filled horizontal rule from ``x0`` to ``x1`` whose bottom edge lies at ``y``."""
+
+    x0: float
+    x1: float
+    y: float
+    thickness: float = 0.6
+    in_figure: bool = False
+
+
+Item = Text | Rule
+
+
+def build_pdf(pages: Sequence[Sequence[Item]], *, encrypted: bool = False) -> bytes:
     """Return a PDF with one page per item, drawing the runs in the given order."""
     codes = _assign_codes(pages)
     differences = " ".join(
@@ -101,8 +115,17 @@ def build_pdf(pages: Sequence[Sequence[Text]], *, encrypted: bool = False) -> by
     return _assemble(objects, trailer_extra)
 
 
-def _assign_codes(pages: Sequence[Sequence[Text]]) -> dict[str, int]:
-    extra = sorted({char for runs in pages for run in runs for char in run.text if ord(char) > 126})
+def _assign_codes(pages: Sequence[Sequence[Item]]) -> dict[str, int]:
+    extra = sorted(
+        {
+            char
+            for runs in pages
+            for run in runs
+            if isinstance(run, Text)
+            for char in run.text
+            if ord(char) > 126
+        }
+    )
     free = [code for code in range(_FIRST_FREE_CODE, 256) if code != _UNDEFINED_CODE]
     mapped = [char for char in extra if char != UNMAPPED_GLYPH]
     if len(mapped) > len(free):
@@ -112,7 +135,9 @@ def _assign_codes(pages: Sequence[Sequence[Text]]) -> dict[str, int]:
     return codes
 
 
-def _draw(run: Text, codes: dict[str, int]) -> str:
+def _draw(run: Item, codes: dict[str, int]) -> str:
+    if isinstance(run, Rule):
+        return f"{run.x0} {run.y} {run.x1 - run.x0} {run.thickness} re f\n"
     data = bytes(codes.get(char, ord(char)) for char in run.text)
     return f"BT /F1 {run.size} Tf 1 0 0 1 {run.x} {run.y} Tm <{data.hex()}> Tj ET\n"
 

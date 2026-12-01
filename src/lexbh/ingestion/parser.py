@@ -104,12 +104,7 @@ _ROMAN = "[IVXLCDMІХ]+"
 _CHAPTER_NUMERAL = rf"{_ROMAN}|[0-9]+"
 _SECTION_NUMERAL = "[A-ZČĆĐŠŽ]|[А-ШЂЈЉЊЋЏ]|[0-9]+"
 _TITLE_TAIL = r"\.?(?:\s*[.:–—-]?\s*(?P<title>\S.*))?$"
-_STRUCTURE_LEVELS = (
-    StructureKind.PART,
-    StructureKind.DIVISION,
-    StructureKind.CHAPTER,
-    StructureKind.SECTION,
-)
+_STRUCTURE_LEVELS = tuple(StructureKind)
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +173,19 @@ _SMALL_ROMAN_RE = re.compile(r"X{0,3}(?:IX|IV|V?I{0,3})")
 _ROMAN_LOOKALIKES = str.maketrans({"І": "I", "Х": "X"})
 _ROMAN_NUMERAL_RE = re.compile(r"M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})")
 _TITLE_WORD_RE = re.compile(r"[^\W\d_]+")
+_LETTER_SPACED_RE = re.compile(r"[^\W\d_](?: [^\W\d_]){2,}")
+# Headings that name a group of articles: "A. OPĆI DIO", "1. Važenje zakona", "a) Dostava".
+_LETTERED_HEADING_RE = re.compile(r"^(?P<label>[A-ZČĆĐŠŽ]|[А-ШЂЈЉЊЋЏ])\.\s+(?P<title>\S.*)$")
+_NUMBERED_SECTION_RE = re.compile(r"^(?P<label>[0-9]{1,2})\.\s+(?P<title>\S.*)$")
+_LETTERED_SUBSECTION_RE = re.compile(rf"^(?P<label>{_LETTER})\)\s+(?P<title>\S.*)$")
+# A consolidated text may end with the final provisions of each amending law, after a line of
+# asterisks and the gazette citation of that law. These provisions are not articles of the law.
+_APPENDIX_SEPARATOR_RE = re.compile(r"^\*(?:\s*\*){2,}$")
+_GAZETTE_CITATION_RE = re.compile(
+    r"^[\"'„“”«»]?\s*(?:služben|sluzben|службен)\w*\s+(?:glasnik|list|novine|гласник|лист|новине)"
+    r"\b.*\b(?:broj|br\.|број|бр\.)\s*[0-9]",
+    re.IGNORECASE,
+)
 _LAW_TITLE_PREFIXES = ("ZAKON", "ЗАКОН")
 
 _DATE = r"[0-9]{1,2}\.\s*(?:[0-9]{1,2}\.|[^\W\d_]+)\s*[0-9]{4}\.?"
@@ -225,7 +233,8 @@ _TITLE_BLOCK_STOPS = ".,;:"
 _BEFORE_TITLE_BLOCK = ".;:"
 _QUOTATION_MARKS = "\"'„“”«»‘’‚"
 _QUOTE_CLOSERS = {"„": '“”"', "«": "»"}
-_LINE_QUOTE_CLOSERS = {'"': '"', "“": "”", "»": "«"}
+# Some texts close a quotation that opens with “ with the same mark, as in “Službeni glasnik“.
+_LINE_QUOTE_CLOSERS = {'"': '"', "“": "”“", "»": "«"}
 _QUOTE_EDGE_MARKS = '„“”«»"'
 _BARE_LAW_TITLES = frozenset({"ZAKON", "ЗАКОН"})
 _MAX_TITLE_ABOVE_LENGTH = 80
@@ -318,6 +327,8 @@ class _ScanState:
     consumed_through: int = -1
     follows_structure: bool = False
     has_article: bool = False
+    last_section_number: int = 0
+    last_subsection: str | None = None
 
 
 _Event = _ArticleDraft | _StructureDraft
@@ -333,7 +344,9 @@ def parse_law(text: str, metadata: LawMetadata) -> ParseResult:
     if not drafts:
         raise LawParseError("No article heading was found in the text.")
 
-    closing_index = _find_closing(lines, drafts[-1].body_index)
+    appendix_index = _find_appendix(lines, drafts[0].body_index)
+    drafts = [draft for draft in drafts if draft.first_index < appendix_index]
+    closing_index = _find_closing(lines, drafts[-1].body_index, appendix_index)
     events = [event for event in all_events if event.first_index < closing_index]
     diagnostics.extend(_sequence_diagnostics(drafts, lines))
     article_ids = _article_ids(drafts, metadata.law_id)
@@ -417,15 +430,18 @@ def _find_quote_close(
 def _opens_line_quote(content: str) -> bool:
     """Report whether a quotation that opens at the line start stays open past this line."""
     opener = content[0]
-    closer = _LINE_QUOTE_CLOSERS[opener]
-    if opener == closer:
+    closers = _LINE_QUOTE_CLOSERS[opener]
+    distinct = [mark for mark in closers if mark != opener and mark in content]
+    if distinct:
+        return content.count(opener) > sum(content.count(mark) for mark in distinct)
+    if opener in closers:
         return content.count(opener) % 2 == 1
-    return content.count(opener) > content.count(closer)
+    return True
 
 
-def _find_line_close(lines: list[_Line], start: int, closer: str) -> int | None:
+def _find_line_close(lines: list[_Line], start: int, closers: str) -> int | None:
     for index in range(start, len(lines)):
-        if lines[index].content.endswith(closer):
+        if lines[index].content.endswith(tuple(closers)):
             return index
     return None
 
@@ -460,9 +476,9 @@ def _mark_quotations(lines: list[_Line]) -> tuple[list[_Line], list[ParseDiagnos
     column = 0
     while index < len(lines):
         content = lines[index].content
-        line_closer = _LINE_QUOTE_CLOSERS.get(content[:1]) if column == 0 else None
-        if line_closer is not None and _opens_line_quote(content):
-            line_close = _find_line_close(lines, index + 1, line_closer)
+        line_closers = _LINE_QUOTE_CLOSERS.get(content[:1]) if column == 0 else None
+        if line_closers is not None and _opens_line_quote(content):
+            line_close = _find_line_close(lines, index + 1, line_closers)
             if line_close is None:
                 report_unterminated(index, 0)
                 index += 1
@@ -472,8 +488,9 @@ def _mark_quotations(lines: list[_Line]) -> tuple[list[_Line], list[ParseDiagnos
                 closed.update(range(index, line_close + 1))
                 index = line_close + 1
             continue
-        if line_closer is not None and line_closer in content[1:]:
-            column = content.rindex(line_closer) + 1
+        last_close = max((content.rfind(mark) for mark in line_closers or ""), default=-1)
+        if last_close > 0:
+            column = last_close + 1
             continue
 
         stack: list[tuple[str, int]] = []
@@ -549,6 +566,7 @@ def _scan(lines: list[_Line], law_title: str, diagnostics: list[ParseDiagnostic]
             index = structure.next_index
             state.consumed_through = index - 1
             state.follows_structure = True
+            _track_numbering(state, structure.heading)
             continue
         index += 1
     return events
@@ -560,8 +578,21 @@ def _match_any_structure(
     return (
         _match_keyword_structure(lines, index, state)
         or _match_roman_division(lines, index, state)
+        or _match_lettered_heading(lines, index, state)
+        or _match_numbered_section(lines, index, state)
+        or _match_lettered_subsection(lines, index, state)
         or _match_unnumbered_division(lines, index, state)
     )
+
+
+def _track_numbering(state: _ScanState, heading: StructureHeading) -> None:
+    """Remember the numbered section and lettered subsection that the next ones must follow."""
+    if heading.kind is StructureKind.SUBSECTION:
+        state.last_subsection = _canonical_letter(heading.label)
+        return
+    state.last_subsection = None
+    if heading.kind is StructureKind.SECTION and heading.label.isdigit():
+        state.last_section_number = int(heading.label)
 
 
 def _previous_allows_heading(lines: list[_Line], index: int, state: _ScanState) -> bool:
@@ -728,6 +759,7 @@ def _is_heading_like(content: str) -> bool:
         _parse_heading(content) is not None
         or _structure_parts(content) is not None
         or _division_parts(content) is not None
+        or _lettered_parts(content) is not None
         or _is_roman_range(content)
     )
 
@@ -889,9 +921,9 @@ def _is_structure_title_below(line: _Line, title_case: bool) -> bool:
     )
 
 
-def _can_start_roman_division(lines: list[_Line], index: int) -> bool:
-    """Require a blank line above, or a finished sentence above a heading with a dash."""
-    if index == 0 or lines[index - 1].is_blank:
+def _can_start_roman_division(lines: list[_Line], index: int, state: _ScanState) -> bool:
+    """Require a blank line or a heading above, or a finished sentence above a dashed heading."""
+    if index == 0 or lines[index - 1].is_blank or _follows_structure(index, state):
         return True
     return (
         lines[index - 1].content[-1] in _SENTENCE_END
@@ -921,7 +953,7 @@ def _continues_division_title(lines: list[_Line], index: int) -> bool:
 def _match_roman_division(
     lines: list[_Line], index: int, state: _ScanState
 ) -> _StructureDraft | None:
-    if not _can_start_roman_division(lines, index):
+    if not _can_start_roman_division(lines, index, state):
         return None
     if _continues_centered_title(lines, index, state):
         return None
@@ -939,11 +971,172 @@ def _match_roman_division(
     heading = StructureHeading(
         kind=StructureKind.DIVISION,
         label=label,
-        title=title,
+        title=_join_letter_spacing(title),
         start=line.content_start,
         end=end,
     )
     return _StructureDraft(heading=heading, first_index=index, next_index=next_index)
+
+
+def _join_letter_spacing(title: str) -> str:
+    """Write a title printed with spaced letters, such as ``Ž A L B A``, as one word."""
+    return title.replace(" ", "") if _LETTER_SPACED_RE.fullmatch(title) else title
+
+
+def _follows_structure(index: int, state: _ScanState) -> bool:
+    return index - 1 == state.consumed_through and state.follows_structure
+
+
+def _follows_block_end(lines: list[_Line], index: int, state: _ScanState) -> bool:
+    """Require a blank line, a heading, or a finished sentence above a line."""
+    if index == 0 or _follows_structure(index, state):
+        return True
+    previous = lines[index - 1]
+    return previous.is_blank or previous.content[-1] in _SENTENCE_END
+
+
+def _next_content(lines: list[_Line], start: int) -> int | None:
+    for index in range(start, len(lines)):
+        if not lines[index].is_blank:
+            return index
+    return None
+
+
+def _is_article_line(lines: list[_Line], index: int | None) -> bool:
+    if index is None:
+        return False
+    line = lines[index]
+    return not line.heading_blocked and _parse_heading(line.content) is not None
+
+
+def _is_group_title(title: str) -> bool:
+    return (
+        title[0].isupper()
+        and title[0] not in _QUOTATION_MARKS
+        and len(title) <= _MAX_TITLE_LENGTH
+        and title[-1] not in _TERMINAL_PUNCTUATION
+        and sum(character.isalpha() for character in title) >= _MIN_TITLE_LETTERS
+    )
+
+
+def _lettered_parts(content: str) -> tuple[str, str] | None:
+    match = _LETTERED_HEADING_RE.match(content)
+    if match is None or not _is_fully_uppercase(match["title"]):
+        return None
+    if not _is_group_title(match["title"]):
+        return None
+    return match["label"], match["title"]
+
+
+def _numbered_section_parts(lines: list[_Line], index: int) -> tuple[int, str] | None:
+    """Read ``1. Title`` that stands directly above an article or a lettered subsection."""
+    match = _NUMBERED_SECTION_RE.match(lines[index].content)
+    if match is None or not _is_group_title(match["title"]):
+        return None
+    following = _next_content(lines, index + 1)
+    if _is_article_line(lines, following):
+        return int(match["label"]), match["title"]
+    if following is not None and _subsection_parts(lines, following) is not None:
+        return int(match["label"]), match["title"]
+    return None
+
+
+def _subsection_parts(lines: list[_Line], index: int) -> tuple[str, str, int] | None:
+    """Read ``a) Title`` of one or two lines that stands directly above an article.
+
+    Returns the letter as written, the title, and the index of the last title line.
+    """
+    match = _LETTERED_SUBSECTION_RE.match(lines[index].content)
+    if match is None or not _is_group_title(match["title"]):
+        return None
+    title = match["title"]
+    last = index
+    following = _next_content(lines, index + 1)
+    if following == index + 1 and not _is_article_line(lines, following):
+        second = lines[following]
+        if not _continues_group_title(second):
+            return None
+        title = f"{title} {second.content}"
+        last = following
+        following = _next_content(lines, following + 1)
+    if not _is_article_line(lines, following):
+        return None
+    return match["label"], title, last
+
+
+def _continues_group_title(line: _Line) -> bool:
+    content = line.content
+    return (
+        not line.heading_blocked
+        and content[-1] not in _TERMINAL_PUNCTUATION
+        and len(content) <= _MAX_TITLE_LENGTH
+        and not _is_marker(content)
+        and not _is_heading_like(content)
+    )
+
+
+def _group_heading(
+    kind: StructureKind, label: str, title: str, lines: list[_Line], first: int, last: int
+) -> _StructureDraft:
+    heading = StructureHeading(
+        kind=kind,
+        label=label,
+        title=title,
+        start=lines[first].content_start,
+        end=lines[last].end,
+    )
+    return _StructureDraft(heading=heading, first_index=first, next_index=last + 1)
+
+
+def _match_lettered_heading(
+    lines: list[_Line], index: int, state: _ScanState
+) -> _StructureDraft | None:
+    """Read ``A. TITLE``, a group of divisions in a part or a group of articles in a division."""
+    parts = _lettered_parts(lines[index].content)
+    if parts is None or not _follows_block_end(lines, index, state):
+        return None
+    following = _next_content(lines, index + 1)
+    if following is None or lines[following].heading_blocked:
+        return None
+    if _division_parts(lines[following].content) is not None:
+        kind = StructureKind.SUBPART
+    elif (
+        _is_article_line(lines, following) or _numbered_section_parts(lines, following) is not None
+    ):
+        kind = StructureKind.CHAPTER
+    else:
+        return None
+    label, title = parts
+    return _group_heading(kind, label, title, lines, index, index)
+
+
+def _match_numbered_section(
+    lines: list[_Line], index: int, state: _ScanState
+) -> _StructureDraft | None:
+    """Read ``1. Title`` above an article. Numbering may restart at 1 but never goes back."""
+    parts = _numbered_section_parts(lines, index)
+    if parts is None or not _follows_block_end(lines, index, state):
+        return None
+    number, title = parts
+    if number != 1 and number <= state.last_section_number:
+        return None
+    return _group_heading(StructureKind.SECTION, str(number), title, lines, index, index)
+
+
+def _match_lettered_subsection(
+    lines: list[_Line], index: int, state: _ScanState
+) -> _StructureDraft | None:
+    """Read ``a) Title`` above an article, as the first or the next letter of its section."""
+    parts = _subsection_parts(lines, index)
+    if parts is None or not _follows_block_end(lines, index, state):
+        return None
+    label, title, last = parts
+    previous = state.last_subsection
+    if _canonical_letter(label) != "a" and (
+        previous is None or not _letter_follows(previous, label)
+    ):
+        return None
+    return _group_heading(StructureKind.SUBSECTION, label, title, lines, index, last)
 
 
 def _match_unnumbered_division(
@@ -1000,11 +1193,22 @@ def _advance_path(path: dict[StructureKind, StructureHeading], heading: Structur
     path[heading.kind] = heading
 
 
-def _find_closing(lines: list[_Line], start_index: int) -> int:
+def _find_appendix(lines: list[_Line], start_index: int) -> int:
+    """Find the line of asterisks that opens an appendix of amending-law provisions."""
     for index in range(start_index, len(lines)):
-        if _is_closing_line(lines, index):
+        if _APPENDIX_SEPARATOR_RE.match(lines[index].content) is None:
+            continue
+        following = _next_content(lines, index + 1)
+        if following is not None and _GAZETTE_CITATION_RE.match(lines[following].content):
             return index
     return len(lines)
+
+
+def _find_closing(lines: list[_Line], start_index: int, stop_index: int) -> int:
+    for index in range(start_index, stop_index):
+        if _is_closing_line(lines, index):
+            return index
+    return stop_index
 
 
 def _is_number_value(value: str) -> bool:
@@ -1451,10 +1655,15 @@ def _is_next_letter(raw: str, last_marker: _PointMarker | None) -> bool:
     """Accept the next letter of the alphabet that the list is written in."""
     if last_marker is None or last_marker.kind is not PointKind.LETTER:
         return False
+    return _letter_follows(last_marker.label, raw)
+
+
+def _letter_follows(previous: str, raw: str) -> bool:
+    """Report whether a raw letter comes right after a canonical letter in its alphabet."""
     orders = (
         (_LATIN_EQUIVALENTS,) if raw in _CYRILLIC_TO_LATIN else (_BASIC_LATIN_ORDER, _LATIN_ORDER)
     )
-    step = (last_marker.label, _canonical_letter(raw))
+    step = (previous, _canonical_letter(raw))
     return any(step in pairwise(order) for order in orders)
 
 

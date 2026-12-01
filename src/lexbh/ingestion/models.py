@@ -26,10 +26,14 @@ class Jurisdiction(StrEnum):
 
 
 class StructureKind(StrEnum):
+    """Structure levels, from the highest to the lowest."""
+
     PART = "part"
+    SUBPART = "subpart"
     DIVISION = "division"
     CHAPTER = "chapter"
     SECTION = "section"
+    SUBSECTION = "subsection"
 
 
 class PointKind(StrEnum):
@@ -167,6 +171,14 @@ class ParseResult(_FrozenModel):
 PageNumber = Annotated[int, Field(ge=1)]
 
 
+class PdfFootnote(_FrozenModel):
+    """A footnote removed from the text. ``label`` is its superscript reference number."""
+
+    page: PageNumber
+    label: Annotated[str, StringConstraints(pattern=r"^[0-9]+$")]
+    text: str
+
+
 class PdfExtraction(_FrozenModel):
     """Text extracted from the text layer of a PDF. Page numbers in the tuples are 1-based."""
 
@@ -175,3 +187,4 @@ class PdfExtraction(_FrozenModel):
     removed_page_numbers: Annotated[int, Field(ge=0)]
     empty_pages: tuple[PageNumber, ...]
     unmatched_page_number_candidates: tuple[PageNumber, ...]
+    footnotes: tuple[PdfFootnote, ...] = ()

@@ -61,8 +61,16 @@ docker compose run --rm --no-deps dev python -m lexbh.ingestion.cli data/raw/<fi
 Add `--articles` for a document outline. Text files are read as UTF-8 by default, so use
 `--encoding cp1250` for older Windows files.
 
-A PDF is read from its text layer, and printed page numbers are removed. Scanned PDFs (which
-would need OCR) and multi-column layouts are not supported.
+A PDF is read from its text layer, and printed page numbers are removed. Footnotes below a
+separator rule are removed as well, together with the superscript numbers that cite them, and
+the report counts them. Scanned PDFs (which would need OCR) and multi-column layouts are not
+supported.
+
+Besides parts, divisions, chapters, and sections named by keyword, the parser reads the group
+headings of consolidated texts: `A. TITLE` above a division (a subpart) or inside one (a
+chapter), `1. Title` directly above an article (a section), and `a) Title` directly above an
+article (a subsection). The final provisions of amending laws, which follow a line of asterisks
+and a gazette citation at the end of a consolidated text, are closing text, not articles.
 
 | Exit code | Meaning                                                                       |
 | --------- | ----------------------------------------------------------------------------- |

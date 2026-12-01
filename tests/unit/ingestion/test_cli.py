@@ -2,14 +2,14 @@
 
 import io
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import pytest
 
 from lexbh.ingestion.cli import main
 from tests.unit.ingestion.helpers import CYRILLIC_FIXTURE, LATIN_FIXTURE
-from tests.unit.ingestion.pdf_builder import Text, build_pdf
+from tests.unit.ingestion.pdf_builder import Item, Rule, Text, build_pdf
 
 METADATA_ARGS = ["--law-id", "fiktivni-zakon", "--title", "Fiktivni zakon", "--jurisdiction", "BIH"]
 FICTIONAL_LAW = "Član 1.\nIzmišljeni tekst o zvonima.\n\nČlan 2.\nŠesto izmišljeno zvono.\n"
@@ -433,7 +433,9 @@ def fictional_pdf_pages(*, second_page_number: str = "2") -> list[list[Text]]:
     ]
 
 
-def write_pdf(tmp_path: Path, pages: list[list[Text]], name: str = "fiktivni_zakon.pdf") -> Path:
+def write_pdf(
+    tmp_path: Path, pages: Sequence[Sequence[Item]], name: str = "fiktivni_zakon.pdf"
+) -> Path:
     path = tmp_path / name
     path.write_bytes(build_pdf(pages))
     return path
@@ -452,6 +454,8 @@ def test_pdf_report_exits_clean(
         "page numbers removed: 2",
         "empty pages: none",
         "unmatched page number candidates: none",
+        "footnotes removed: 0",
+        "footnote pages: none",
     ]
     assert "count: 2" in section(report, "Articles")
 
@@ -462,7 +466,7 @@ def test_pdf_section_follows_the_file_section(
     run(write_pdf(tmp_path, fictional_pdf_pages()))
     lines = capsys.readouterr().out.splitlines()
 
-    assert lines.index("PDF extraction") == lines.index("Articles") - 6
+    assert lines.index("PDF extraction") == lines.index("Articles") - 8
     assert lines.index("File") < lines.index("PDF extraction")
 
 
@@ -491,6 +495,25 @@ def test_pdf_with_an_unmatched_page_number_exits_1(
 
     rows = section(capsys.readouterr().out, "PDF extraction")
     assert "unmatched page number candidates: 3" in rows
+
+
+def test_pdf_footnotes_are_reported_without_findings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first, second = fictional_pdf_pages()
+    footnote: list[Item] = [
+        Rule(50, 194, 150),
+        Text(50, 134, "1", size=6),
+        Text(53, 130, "Izmišljena napomena o izvoru."),
+    ]
+
+    assert run(write_pdf(tmp_path, [[*first, *footnote], second], "fiktivni_zakon.pdf")) == 0
+
+    report = capsys.readouterr().out
+    rows = section(report, "PDF extraction")
+    assert "footnotes removed: 1" in rows
+    assert "footnote pages: 1" in rows
+    assert "napomena" not in report
 
 
 def test_invalid_pdf_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -5,21 +5,28 @@ from pathlib import Path
 
 import pytest
 
-from lexbh.ingestion import PdfExtraction, PdfExtractionError, extract_pdf_text
+from lexbh.ingestion import PdfExtraction, PdfExtractionError, PdfFootnote, extract_pdf_text
 from tests.unit.ingestion.helpers import parse
-from tests.unit.ingestion.pdf_builder import UNMAPPED_GLYPH, Text, build_pdf
+from tests.unit.ingestion.pdf_builder import (
+    CHARACTER_WIDTH,
+    UNMAPPED_GLYPH,
+    Item,
+    Rule,
+    Text,
+    build_pdf,
+)
 
 BOTTOM = 40  # Baseline of a page number at the foot of the page.
 TOP = 810  # Baseline of a page number at the head of the page.
 
 
-def write_pdf(tmp_path: Path, pages: Sequence[Sequence[Text]], *, encrypted: bool = False) -> Path:
+def write_pdf(tmp_path: Path, pages: Sequence[Sequence[Item]], *, encrypted: bool = False) -> Path:
     path = tmp_path / "fiktivni_zakon.pdf"
     path.write_bytes(build_pdf(pages, encrypted=encrypted))
     return path
 
 
-def extract(tmp_path: Path, pages: Sequence[Sequence[Text]]) -> PdfExtraction:
+def extract(tmp_path: Path, pages: Sequence[Sequence[Item]]) -> PdfExtraction:
     return extract_pdf_text(write_pdf(tmp_path, pages))
 
 
@@ -319,3 +326,141 @@ def test_fictional_law_across_two_pages_parses_into_articles(tmp_path: Path) -> 
     assert second.text == "Član 2.\nIzmišljena završna odredba."
     assert result.law.unassigned == ()
     assert result.diagnostics == ()
+
+
+# Footnotes
+
+SEPARATOR = Rule(50, 194, 150)  # Starts at the left margin of body(), like a printed separator.
+
+
+def superscript(x: float, baseline: float, digits: str) -> Text:
+    """A small raised number, as printed for a footnote reference."""
+    return Text(x, baseline + 4, digits, size=6)
+
+
+def after(x: float, text: str, size: float = 10) -> float:
+    """Return where a run of text drawn at ``x`` ends."""
+    return x + len(text) * CHARACTER_WIDTH / 1000 * size
+
+
+def note(baseline: float, label: str, text: str) -> list[Text]:
+    """A footnote line that opens with its superscript number."""
+    return [superscript(50, baseline, label), Text(after(50, label, 6), baseline, text)]
+
+
+TITLE = "Izmišljeni zakon o zvonima"
+FOOTNOTE_PAGE: list[Item] = [
+    Text(50, 700, TITLE),
+    superscript(after(50, TITLE), 700, "1"),
+    *body("Član 1.", "Izmišljena odredba.", top=686),
+    SEPARATOR,
+    *note(130, "1", "Izmišljena napomena o izvoru"),
+    Text(50, 116, "koja ima dva reda."),
+]
+
+
+def test_footnote_below_a_separator_is_removed_and_reported(tmp_path: Path) -> None:
+    result = extract(tmp_path, [FOOTNOTE_PAGE])
+
+    assert result.text == f"{TITLE}\nČlan 1.\nIzmišljena odredba.\n"
+    assert result.footnotes == (
+        PdfFootnote(page=1, label="1", text="Izmišljena napomena o izvoru\nkoja ima dva reda."),
+    )
+
+
+def test_superscript_that_cites_no_footnote_stays(tmp_path: Path) -> None:
+    text = "Površina je 20 m"
+    page: list[Item] = [
+        Text(50, 700, text),
+        superscript(after(50, text), 700, "2"),
+        *[item for item in FOOTNOTE_PAGE if not (isinstance(item, Text) and item.y >= 700)],
+    ]
+
+    result = extract(tmp_path, [page])
+
+    assert result.text.startswith("Površina je 20 m2\nČlan 1.\n")
+    assert [footnote.label for footnote in result.footnotes] == ["1"]
+
+
+def test_several_footnotes_on_one_page_are_split_by_their_numbers(tmp_path: Path) -> None:
+    page: list[Item] = [
+        *body("Prva izmišljena odredba.", "Druga izmišljena odredba."),
+        SEPARATOR,
+        *note(130, "1", "Prva napomena"),
+        Text(50, 116, "u dva reda."),
+        *note(102, "2", "Druga napomena."),
+    ]
+
+    result = extract(tmp_path, [page])
+
+    assert result.text == "Prva izmišljena odredba.\nDruga izmišljena odredba.\n"
+    assert [(item.label, item.text) for item in result.footnotes] == [
+        ("1", "Prva napomena\nu dva reda."),
+        ("2", "Druga napomena."),
+    ]
+
+
+def test_underline_is_not_a_footnote_separator(tmp_path: Path) -> None:
+    page: list[Item] = [
+        Text(50, 700, "Podvučena izmišljena odredba."),
+        Rule(50, 194, 699),
+        *note(686, "1", "Red koji počinje malim brojem."),
+    ]
+
+    result = extract(tmp_path, [page])
+
+    assert result.footnotes == ()
+    assert result.text == "Podvučena izmišljena odredba.\n1Red koji počinje malim brojem.\n"
+
+
+def test_separator_needs_a_footnote_number_below_it(tmp_path: Path) -> None:
+    page: list[Item] = [*body("Izmišljena odredba."), SEPARATOR, Text(50, 130, "Obična napomena.")]
+
+    result = extract(tmp_path, [page])
+
+    assert result.footnotes == ()
+    assert result.text.endswith("Izmišljena odredba.\n\nObična napomena.\n")
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        Rule(200, 344, 150),  # Not at the left margin.
+        Rule(50, 400, 150),  # Wider than half of the page.
+        Rule(50, 194, 150, thickness=2),  # Too thick for a separator.
+        Rule(50, 80, 150),  # Too short for a separator.
+    ],
+)
+def test_other_rules_are_not_footnote_separators(rule: Rule, tmp_path: Path) -> None:
+    page: list[Item] = [*body("Izmišljena odredba."), rule, *note(130, "1", "Napomena.")]
+
+    result = extract(tmp_path, [page])
+
+    assert result.footnotes == ()
+    assert result.text.endswith("\n1Napomena.\n")
+
+
+def test_separator_close_to_the_left_margin_is_accepted(tmp_path: Path) -> None:
+    page: list[Item] = [
+        *body("Izmišljena odredba."),
+        Rule(52, 196, 150),
+        *note(130, "1", "Napomena."),
+    ]
+
+    result = extract(tmp_path, [page])
+
+    assert [item.text for item in result.footnotes] == ["Napomena."]
+
+
+def test_page_number_below_a_footnote_is_still_a_page_number(tmp_path: Path) -> None:
+    pages = [[*FOOTNOTE_PAGE, Text(300, BOTTOM, str(number))] for number in (1, 2)]
+
+    result = extract(tmp_path, pages)
+
+    assert result.removed_page_numbers == 2
+    assert [(item.page, item.text) for item in result.footnotes] == [
+        (1, "Izmišljena napomena o izvoru\nkoja ima dva reda."),
+        (2, "Izmišljena napomena o izvoru\nkoja ima dva reda."),
+    ]
+    assert result.text.count(TITLE) == 2
+    assert "napomena" not in result.text
