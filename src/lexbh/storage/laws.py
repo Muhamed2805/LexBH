@@ -5,19 +5,22 @@ text before the transaction commits. Storing the same parse result again changes
 """
 
 import hashlib
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import Table, bindparam, delete, func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from lexbh.ingestion.chunking import chunk_law
 from lexbh.ingestion.models import DiagnosticSeverity, ParseResult
 from lexbh.storage.schema import (
     article_paragraphs,
     article_points,
     article_structure,
     articles,
+    chunks,
     law_diagnostics,
     laws,
     structure_headings,
@@ -54,6 +57,7 @@ class LawRows:
     structure: list[Row]
     paragraphs: list[Row]
     points: list[Row]
+    chunks: list[Row]
     diagnostics: list[Row]
 
 
@@ -150,6 +154,20 @@ def law_rows(result: ParseResult) -> LawRows:
                 for point_position, point in enumerate(paragraph.points)
             )
 
+    chunk_rows = [
+        {
+            "id": chunk.id,
+            "law_id": law_id,
+            "article_id": chunk.article_id,
+            "position": position,
+            "ordinal": chunk.ordinal,
+            "context": chunk.context,
+            "text": chunk.text,
+            **_span(chunk.start, chunk.end),
+        }
+        for position, chunk in enumerate(chunk_law(law))
+    ]
+
     diagnostics = [
         {
             "law_id": law_id,
@@ -172,21 +190,24 @@ def law_rows(result: ParseResult) -> LawRows:
         "effective_from": metadata.effective_from,
         "source_text": law.source_text,
         "source_sha256": _sha256(law.source_text),
-        "content_sha256": _sha256(result.model_dump_json()),
         "preamble": law.preamble,
         "preamble_end": law.preamble_end,
         "closing_text": law.closing_text,
         "closing_start": law.closing_start,
     }
-    return LawRows(
+    rows = LawRows(
         law=law_row,
         headings=headings,
         articles=article_rows,
         structure=structure,
         paragraphs=paragraphs,
         points=points,
+        chunks=chunk_rows,
         diagnostics=diagnostics,
     )
+    # Hash every row, so that a change in parsing or chunking replaces the stored law.
+    law_row["content_sha256"] = _sha256(json.dumps(asdict(rows), sort_keys=True, default=str))
+    return rows
 
 
 async def store_law(engine: AsyncEngine, result: ParseResult) -> StoreOutcome:
@@ -217,6 +238,7 @@ async def store_law(engine: AsyncEngine, result: ParseResult) -> StoreOutcome:
             (article_structure, rows.structure),
             (article_paragraphs, rows.paragraphs),
             (article_points, rows.points),
+            (chunks, rows.chunks),
             (law_diagnostics, rows.diagnostics),
         ):
             await _insert(connection, table, table_rows)
@@ -260,6 +282,16 @@ _SPAN_CHECKS = {
           AND (t.start_offset < p.start_offset OR t.end_offset > p.end_offset
                OR right(substr(l.source_text, t.start_offset + 1, t.end_offset - t.start_offset),
                         char_length(t.text)) <> t.text)
+        LIMIT 1
+    """,
+    "chunk": """
+        SELECT k.id FROM chunks k
+        JOIN articles a ON a.id = k.article_id JOIN laws l ON l.id = a.law_id
+        WHERE l.id = :law_id
+          AND (k.law_id <> a.law_id
+               OR k.start_offset < a.start_offset OR k.end_offset > a.end_offset
+               OR substr(l.source_text, k.start_offset + 1, k.end_offset - k.start_offset)
+                  <> k.text)
         LIMIT 1
     """,
     "structure heading": """

@@ -10,6 +10,7 @@ from enum import StrEnum
 from sqlalchemy import (
     CheckConstraint,
     Column,
+    Computed,
     Date,
     DateTime,
     ForeignKey,
@@ -21,8 +22,11 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    event,
     func,
 )
+from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.engine import Connection
 
 from lexbh.ingestion.models import (
     DiagnosticCode,
@@ -41,6 +45,43 @@ NAMING_CONVENTION = {
 }
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+# Search folds Cyrillic to Latin, removes diacritics, and lowercases, so that "žalba", "zalba",
+# and "жалба" match one another. The function is IMMUTABLE so that a generated column can use
+# it; that holds while the unaccent rules file does not change. Translating both letter cases
+# keeps the result independent of the database locale.
+_CYRILLIC_UPPER = "АБВГДЂЕЖЗИЈКЛМНОПРСТЋУФХЦЧШ"
+_LATIN_UPPER = "ABVGDĐEŽZIJKLMNOPRSTĆUFHCČŠ"
+_DIGRAPHS = (("Љ", "Lj"), ("Њ", "Nj"), ("Џ", "Dž"), ("љ", "lj"), ("њ", "nj"), ("џ", "dž"))
+
+
+def _fold_body() -> str:
+    expression = "value"
+    for cyrillic, latin in _DIGRAPHS:
+        expression = f"replace({expression}, '{cyrillic}', '{latin}')"
+    cyrillic = _CYRILLIC_UPPER + _CYRILLIC_UPPER.lower()
+    latin = _LATIN_UPPER + _LATIN_UPPER.lower()
+    expression = f"translate({expression}, '{cyrillic}', '{latin}')"
+    return f"lower(public.unaccent('public.unaccent'::regdictionary, {expression}))"
+
+
+FOLD_FUNCTION = "lexbh_fold"
+CREATE_FOLD_FUNCTION = (
+    f"CREATE FUNCTION public.{FOLD_FUNCTION}(value text) RETURNS text "
+    f"LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE RETURN {_fold_body()}"
+)
+SEARCH_VECTOR_EXPRESSION = (
+    f"setweight(to_tsvector('simple'::regconfig, public.{FOLD_FUNCTION}(context)), 'A') || "
+    f"setweight(to_tsvector('simple'::regconfig, public.{FOLD_FUNCTION}(text)), 'B')"
+)
+
+
+@event.listens_for(metadata, "before_create")
+def _create_search_function(target: MetaData, connection: Connection, **_: object) -> None:
+    """Create what the search vector needs when the tables are created without migrations."""
+    connection.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS unaccent")
+    connection.exec_driver_sql(CREATE_FOLD_FUNCTION)
+
 
 _SHA256_PATTERN = "^[0-9a-f]{64}$"
 _LAW_ID_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$"
@@ -169,6 +210,33 @@ article_points = Table(
     UniqueConstraint("paragraph_id", "position"),
     CheckConstraint("position >= 0", name="position_not_negative"),
     CheckConstraint(_one_of("kind", PointKind), name="kind_known"),
+    *_span_checks(),
+)
+
+chunks = Table(
+    "chunks",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("law_id", Text, ForeignKey("laws.id", ondelete="CASCADE"), nullable=False),
+    Column("article_id", Text, ForeignKey("articles.id", ondelete="CASCADE"), nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("ordinal", Integer, nullable=False),
+    Column("context", Text, nullable=False),
+    Column("text", Text, nullable=False),
+    Column("start_offset", Integer, nullable=False),
+    Column("end_offset", Integer, nullable=False),
+    Column(
+        "search_vector",
+        TSVECTOR,
+        Computed(SEARCH_VECTOR_EXPRESSION, persisted=True),
+        nullable=False,
+    ),
+    UniqueConstraint("law_id", "position"),
+    UniqueConstraint("article_id", "ordinal"),
+    Index(None, "article_id"),
+    Index("ix_chunks_search_vector", "search_vector", postgresql_using="gin"),
+    CheckConstraint("position >= 0", name="position_not_negative"),
+    CheckConstraint("ordinal >= 1", name="ordinal_positive"),
     *_span_checks(),
 )
 

@@ -6,8 +6,9 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from itertools import pairwise
 from pathlib import Path
-from typing import NoReturn, TextIO
+from typing import NoReturn
 
+from lexbh.cli_support import one_line, write
 from lexbh.ingestion.models import (
     Article,
     DiagnosticCode,
@@ -66,16 +67,6 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _write(stream: TextIO, text: str) -> None:
-    """Write text, escaping every character that the stream cannot encode."""
-    encoding = stream.encoding or "utf-8"
-    stream.write(text.encode(encoding, "backslashreplace").decode(encoding))
-
-
-def _one_line(text: str) -> str:
-    return " ".join(text.split())
-
-
 def _count_lines(source: str) -> int:
     return source.count("\n") + (1 if source and not source.endswith("\n") else 0)
 
@@ -110,7 +101,7 @@ def _percentage(part: int, whole: int) -> str:
 
 
 def _excerpt(source: str, offset: int) -> str:
-    return _one_line(source[offset : offset + _MAX_EXCERPT_LENGTH])
+    return one_line(source[offset : offset + _MAX_EXCERPT_LENGTH])
 
 
 def _section(title: str, rows: Iterable[str]) -> list[str]:
@@ -308,7 +299,7 @@ def _inspect(args: argparse.Namespace) -> int:
     report = _render_report(
         result, args.path, source.encoding, outline=args.articles, extraction=source.extraction
     )
-    _write(sys.stdout, report)
+    write(sys.stdout, report)
     has_error = any(item.severity is DiagnosticSeverity.ERROR for item in result.diagnostics)
     if has_error or result.law.unassigned or source.needs_review:
         return _EXIT_FINDINGS
@@ -320,7 +311,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return _inspect(_build_parser().parse_args(argv))
     except _CliError as error:
-        _write(sys.stderr, f"error: {_one_line(str(error))}\n")
+        write(sys.stderr, f"error: {one_line(str(error))}\n")
         return _EXIT_FAILURE
     except SystemExit:  # Raised by argparse only after it has printed --help.
         return _EXIT_CLEAN

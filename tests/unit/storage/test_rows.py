@@ -7,6 +7,7 @@ from types import ModuleType
 import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 
+import lexbh.storage.laws
 from lexbh.ingestion import (
     DiagnosticCode,
     DiagnosticSeverity,
@@ -16,6 +17,7 @@ from lexbh.ingestion import (
     UnassignedSpan,
     parse_law,
 )
+from lexbh.ingestion.chunking import chunk_law
 from lexbh.storage import LawNotStorableError, law_rows, storage_problems, store_law
 from tests.unit.ingestion.helpers import (
     CYRILLIC_FIXTURE,
@@ -163,3 +165,26 @@ def test_migration_values_match_the_models() -> None:
     assert tuple(item.value for item in PointKind) == migration._POINT_KINDS
     assert tuple(item.value for item in DiagnosticSeverity) == migration._SEVERITIES
     assert tuple(item.value for item in DiagnosticCode) == migration._DIAGNOSTIC_CODES
+
+
+def test_content_hash_tracks_chunking(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = parse_fixture(LATIN_FIXTURE)
+    before = law_rows(result).law["content_sha256"]
+
+    monkeypatch.setattr(lexbh.storage.laws, "chunk_law", lambda law: chunk_law(law, limit=10))
+
+    assert law_rows(result).law["content_sha256"] != before
+
+
+@pytest.mark.parametrize("path", FIXTURES)
+def test_chunk_rows_follow_the_chunks(path: Path) -> None:
+    result = parse_fixture(path)
+    rows = law_rows(result)
+
+    expected = chunk_law(result.law)
+    assert [row["id"] for row in rows.chunks] == [chunk.id for chunk in expected]
+    assert [row["position"] for row in rows.chunks] == list(range(len(expected)))
+    assert {row["law_id"] for row in rows.chunks} == {result.law.metadata.law_id}
+    assert [(row["start_offset"], row["end_offset"]) for row in rows.chunks] == [
+        (chunk.start, chunk.end) for chunk in expected
+    ]

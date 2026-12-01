@@ -38,6 +38,7 @@ LAW_TABLES = (
     "article_structure",
     "article_paragraphs",
     "article_points",
+    "chunks",
     "law_diagnostics",
 )
 
@@ -78,6 +79,7 @@ def expected_counts(*results: ParseResult) -> dict[str, int]:
         counts["article_structure"] += len(rows.structure)
         counts["article_paragraphs"] += len(rows.paragraphs)
         counts["article_points"] += len(rows.points)
+        counts["chunks"] += len(rows.chunks)
         counts["law_diagnostics"] += len(rows.diagnostics)
     return counts
 
@@ -280,7 +282,7 @@ async def test_one_law_cannot_hold_one_article_label_twice(engine: AsyncEngine) 
 CATALOG_QUERIES = {
     "columns": """
         SELECT table_name, column_name, data_type, character_maximum_length, is_nullable,
-               column_default
+               column_default, is_generated, generation_expression
         FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name <> 'alembic_version'
     """,
@@ -290,6 +292,13 @@ CATALOG_QUERIES = {
         WHERE connamespace = 'public'::regnamespace AND conrelid <> 0
           AND conrelid::regclass::text <> 'alembic_version'
     """,
+    "functions": """
+        SELECT p.proname, pg_get_functiondef(p.oid) FROM pg_proc p
+        WHERE p.pronamespace = 'public'::regnamespace
+          AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                          WHERE d.objid = p.oid AND d.deptype = 'e')
+    """,
+    "extensions": "SELECT extname FROM pg_extension WHERE extname <> 'vector'",
     "indexes": """
         SELECT tablename, indexname, indexdef FROM pg_indexes
         WHERE schemaname = 'public' AND tablename <> 'alembic_version'
@@ -384,7 +393,8 @@ def test_load_command_asks_for_migrations(
     assert main([*args, "--jurisdiction", "BIH"]) == 2
 
     assert capsys.readouterr().err == (
-        "error: nothing stored: the law tables do not exist; run alembic upgrade head first\n"
+        "error: nothing stored: the database schema is out of date; "
+        "run alembic upgrade head first\n"
     )
 
 

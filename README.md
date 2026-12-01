@@ -8,8 +8,8 @@ Herzegovina and cites the exact article behind each answer.
 > qualified lawyer about your situation.
 
 This repository currently contains the project foundation (the API service, database, migrations,
-tests, and CI), the law parser, and storage of parsed laws in PostgreSQL. Question answering is not
-built yet.
+tests, and CI), the law parser, storage of parsed laws in PostgreSQL, and full-text search over
+stored articles. Question answering is not built yet.
 
 ## Requirements
 
@@ -40,7 +40,7 @@ docker compose --profile dev build dev
 ```powershell
 docker compose run --rm dev ruff check .
 docker compose run --rm dev ruff format --check .
-docker compose run --rm dev mypy src tests
+docker compose run --rm dev mypy src tests migrations
 docker compose run --rm dev pytest
 docker compose run --rm dev pytest -m integration
 ```
@@ -93,7 +93,7 @@ docker compose run --rm dev python -m lexbh.ingestion.load data/raw/<file>.pdf -
 optional metadata.
 
 - A law is stored as a whole in one transaction, together with its structure headings, articles,
-  paragraphs, points, and diagnostics.
+  paragraphs, points, diagnostics, and retrieval chunks.
 - Each element keeps its character offsets into the stored source text. Before the transaction
   commits, the database checks that every element matches its span.
 - Loading a law again replaces the stored version. If the parse result has not changed, nothing
@@ -106,6 +106,30 @@ optional metadata.
 | `0`       | Stored, replaced, or unchanged                                          |
 | `1`       | Refused because of parser findings or PDF pages to review               |
 | `2`       | Usage error, unreadable file, bad metadata, or a database error         |
+
+## Searching stored laws
+
+Each article is stored as one or more retrieval chunks:
+
+- An article of up to 1,800 characters is one chunk.
+- A longer article is split between paragraphs, and an oversized paragraph between its points.
+- A chunk is always an exact span of the law text, so every hit can be cited and checked.
+- Each chunk also carries a context line (law title, structure path, article label and title),
+  which search weighs above the text.
+
+Full-text search folds Cyrillic to Latin, removes diacritics, and ignores case, so `žalba`,
+`zalba`, and `жалба` find the same chunks. It matches longer words by prefix to cover inflection,
+and it drops very common words.
+
+```powershell
+docker compose run --rm dev python -m lexbh.retrieval.cli "rok za žalbu" --limit 5
+```
+
+Add `--law-id <slug>` (repeatable) to search only some laws. The command exits with `0` when it
+finds chunks, `1` when nothing matches, and `2` on an error.
+
+After a migration that changes chunking, load each law again. A law whose stored rows would change
+is replaced, and an unchanged law is skipped.
 
 ## Running the API
 

@@ -36,7 +36,7 @@ docker compose --profile dev build dev
 
 docker compose run --rm dev ruff check .
 docker compose run --rm dev ruff format --check .
-docker compose run --rm dev mypy src tests
+docker compose run --rm dev mypy src tests migrations
 docker compose run --rm dev pytest
 docker compose run --rm dev pytest -m integration
 ```

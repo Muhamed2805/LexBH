@@ -10,14 +10,18 @@ import sys
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
-from typing import NoReturn, TextIO
+from typing import NoReturn
 
-from pydantic import ValidationError
-from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from lexbh.config import Settings
+from lexbh.cli_support import (
+    DatabaseUrlError,
+    database_problem,
+    database_url,
+    write,
+)
 from lexbh.ingestion.models import Jurisdiction, ParseResult
 from lexbh.ingestion.source import DEFAULT_ENCODING, LawSourceError, build_metadata, read_law
 from lexbh.storage import (
@@ -31,8 +35,6 @@ from lexbh.storage import (
 _EXIT_STORED = 0
 _EXIT_REFUSED = 1
 _EXIT_FAILURE = 2
-
-_UNDEFINED_TABLE = "42P01"
 
 
 class _LoadError(Exception):
@@ -79,12 +81,6 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _write(stream: TextIO, text: str) -> None:
-    """Write text, escaping every character that the stream cannot encode."""
-    encoding = stream.encoding or "utf-8"
-    stream.write(text.encode(encoding, "backslashreplace").decode(encoding))
-
-
 def _summary(result: ParseResult) -> str:
     law = result.law
     paragraphs = [paragraph for article in law.articles for paragraph in article.paragraphs]
@@ -94,14 +90,6 @@ def _summary(result: ParseResult) -> str:
         f"{len(law.structure_headings)} structure headings, "
         f"{len(result.diagnostics)} diagnostics"
     )
-
-
-def _database_problem(error: SQLAlchemyError) -> str:
-    """Name the failure without echoing driver messages, which can contain credentials."""
-    if isinstance(error, DBAPIError) and getattr(error.orig, "sqlstate", None) == _UNDEFINED_TABLE:
-        return "the law tables do not exist; run alembic upgrade head first"
-    cause = error.orig if isinstance(error, DBAPIError) else error
-    return f"database error ({type(cause).__name__})"
 
 
 async def _store(engine: AsyncEngine, result: ParseResult) -> StoreOutcome:
@@ -130,29 +118,28 @@ def _load(args: argparse.Namespace) -> int:
     if source.needs_review:
         problems.append("PDF pages need review; run python -m lexbh.ingestion.cli for details")
     if problems:
-        _write(sys.stderr, f"refused {metadata.law_id}: {'; '.join(problems)}\n")
+        write(sys.stderr, f"refused {metadata.law_id}: {'; '.join(problems)}\n")
         return _EXIT_REFUSED
 
     try:
-        database_url = Settings().database_url.get_secret_value()
-    except ValidationError:
-        raise _LoadError("LEXBH_DATABASE_URL is missing or invalid") from None
-    engine = create_async_engine(database_url, poolclass=NullPool)
+        engine = create_async_engine(database_url(), poolclass=NullPool)
+    except DatabaseUrlError as error:
+        raise _LoadError(str(error)) from None
     try:
         outcome = asyncio.run(_store(engine, result))
     except LawNotStorableError as error:
-        _write(sys.stderr, f"refused {error}\n")
+        write(sys.stderr, f"refused {error}\n")
         return _EXIT_REFUSED
     except StorageIntegrityError as error:
         raise _LoadError(f"nothing stored: {error}") from error
     except SQLAlchemyError as error:
-        raise _LoadError(f"nothing stored: {_database_problem(error)}") from error
+        raise _LoadError(f"nothing stored: {database_problem(error)}") from error
     except OSError as error:
         raise _LoadError(
             f"nothing stored: cannot reach the database ({type(error).__name__})"
         ) from None
 
-    _write(sys.stdout, f"{outcome.value} {metadata.law_id}: {_summary(result)}\n")
+    write(sys.stdout, f"{outcome.value} {metadata.law_id}: {_summary(result)}\n")
     return _EXIT_STORED
 
 
@@ -161,7 +148,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return _load(_build_parser().parse_args(argv))
     except _LoadError as error:
-        _write(sys.stderr, f"error: {' '.join(str(error).split())}\n")
+        write(sys.stderr, f"error: {' '.join(str(error).split())}\n")
         return _EXIT_FAILURE
     except SystemExit:  # Raised by argparse only after it has printed --help.
         return _EXIT_STORED
