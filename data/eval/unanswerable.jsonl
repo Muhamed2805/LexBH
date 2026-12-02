@@ -1,0 +1,69 @@
+# LexBH set of questions without an answer, version 1.
+#
+# No stored article of these two laws answers any of these questions, so LexBH must refuse:
+#   zakon-o-radu-fbih              Zakon o radu (Federacija BiH)
+#   zakon-o-upravnom-postupku-bih  Zakon o upravnom postupku (BiH)
+#
+# The questions are original wording, and no lawyer has reviewed them. When another law is stored,
+# check that each question is still without an answer.
+#
+# Tags:
+#   not-legal  not about law at all
+#   other-law  about a law that is not stored
+#   near-miss  close to the topics of a stored law, but not answered there
+{"id": "vrijeme-sutra", "question": "Kakvo će biti vrijeme sutra u Sarajevu?", "tags": ["not-legal"]}
+{"id": "recept-burek", "question": "Kako se pravi burek?", "tags": ["not-legal"]}
+{"id": "glavni-grad", "question": "Koji je glavni grad Francuske?", "tags": ["not-legal"]}
+{"id": "prvak-svijeta", "question": "Ko je osvojio svjetsko prvenstvo u fudbalu 2018. godine?", "tags": ["not-legal"]}
+{"id": "bol-u-ledima", "question": "Šta da uradim kad me bole leđa?", "tags": ["not-legal"]}
+{"id": "kupovina-laptopa", "question": "Koji laptop da kupim za fakultet?", "tags": ["not-legal"]}
+{"id": "autobus-mostar", "question": "U koliko sati ide autobus za Mostar?", "tags": ["not-legal"]}
+{"id": "zalijevanje-cvijeca", "question": "Koliko često treba zalijevati orhideju?", "tags": ["not-legal"]}
+{"id": "kurs-eura", "question": "Koliki je kurs eura danas?", "tags": ["not-legal"]}
+{"id": "dobar-film", "question": "Preporuči mi dobar film za večeras", "tags": ["not-legal"]}
+{"id": "pozdrav", "question": "Zdravo, kako si?", "tags": ["not-legal"]}
+{"id": "besmislica", "question": "asdf qwer zxcv", "tags": ["not-legal"]}
+{"id": "kazna-krada", "question": "Kolika je kazna za krađu?", "tags": ["other-law"]}
+{"id": "zastara-krivicno", "question": "Kada zastarijeva krivično gonjenje za ubistvo?", "tags": ["other-law"]}
+{"id": "razvod-braka", "question": "Kako se pokreće razvod braka?", "tags": ["other-law"]}
+{"id": "alimentacija", "question": "Kolika je alimentacija za dijete?", "tags": ["other-law"]}
+{"id": "nasljedstvo-testament", "question": "Može li se testament napisati rukom bez svjedoka?", "tags": ["other-law"]}
+{"id": "nuzni-dio", "question": "Ko ima pravo na nužni dio u nasljedstvu?", "tags": ["other-law"]}
+{"id": "pdv-stopa", "question": "Kolika je stopa PDV-a?", "tags": ["other-law"]}
+{"id": "brzina-naselje", "question": "Koja je najveća dozvoljena brzina vožnje u naselju?", "tags": ["other-law"]}
+{"id": "alkohol-vozac", "question": "Koliko alkohola u krvi smije imati vozač?", "tags": ["other-law"]}
+{"id": "registracija-auta", "question": "Koji dokumenti trebaju za registraciju auta?", "tags": ["other-law"]}
+{"id": "gradevinska-dozvola", "question": "Šta mi treba za građevinsku dozvolu za kuću?", "tags": ["other-law"]}
+{"id": "zakup-stana", "question": "Koliki je otkazni rok za stan u kojem sam podstanar?", "tags": ["other-law"]}
+{"id": "povrat-robe", "question": "Koliko dana imam da vratim neispravan proizvod u prodavnicu?", "tags": ["other-law"]}
+{"id": "osnivanje-doo", "question": "Koliki je osnovni kapital za osnivanje d.o.o.?", "tags": ["other-law"]}
+{"id": "licna-karta", "question": "Koliko traje lična karta?", "tags": ["other-law"]}
+{"id": "pasos-dijete", "question": "Kako da izvadim pasoš za dijete?", "tags": ["other-law"]}
+{"id": "izbori-glasanje", "question": "Sa koliko godina se može glasati na izborima?", "tags": ["other-law"]}
+{"id": "drzavljanstvo", "question": "Mogu li imati dvojno državljanstvo?", "tags": ["other-law"]}
+{"id": "autorsko-pravo", "question": "Koliko dugo traje autorsko pravo nakon smrti autora?", "tags": ["other-law"]}
+{"id": "oruzje-dozvola", "question": "Ko može dobiti dozvolu za držanje oružja?", "tags": ["other-law"]}
+{"id": "hipoteka-upis", "question": "Kako se briše hipoteka iz zemljišne knjige?", "tags": ["other-law"]}
+{"id": "zatezna-kamata", "question": "Kolika je stopa zatezne kamate?", "tags": ["other-law"]}
+{"id": "visina-penzije", "question": "Kako se računa visina penzije?", "tags": ["near-miss"]}
+{"id": "naknada-biro", "question": "Koliko iznosi novčana naknada za nezaposlene na birou?", "tags": ["near-miss"]}
+{"id": "prijava-biro", "question": "U kom roku se moram prijaviti na biro za zapošljavanje nakon otkaza?", "tags": ["near-miss"]}
+{"id": "porez-na-platu", "question": "Koliki je porez na dohodak od plate?", "tags": ["near-miss"]}
+{"id": "doprinos-zdravstvo", "question": "Koliki je doprinos za zdravstveno osiguranje iz plate?", "tags": ["near-miss"]}
+{"id": "dnevnica-njemacka", "question": "Kolika je dnevnica za službeni put u Njemačku?", "tags": ["near-miss"]}
+{"id": "otvaranje-obrta", "question": "Koji su uslovi za otvaranje obrta?", "tags": ["near-miss"]}
+{"id": "plata-vojnik", "question": "Koliki je koeficijent plate vojnika?", "tags": ["near-miss"]}
+{"id": "strajk-najava", "question": "Koliko dana ranije se mora najaviti štrajk poslodavcu?", "tags": ["near-miss"]}
+{"id": "konkurs-drzavni-sluzbenik", "question": "Koji su uslovi za zapošljavanje državnog službenika?", "tags": ["near-miss"]}
+{"id": "ljekarska-komisija", "question": "Ko bira članove ljekarske komisije za ocjenu invalidnosti?", "tags": ["near-miss"]}
+{"id": "zastitna-kaciga", "question": "Koje standarde mora ispunjavati zaštitna kaciga na gradilištu?", "tags": ["near-miss"]}
+{"id": "sudska-taksa", "question": "Kolika je sudska taksa za tužbu?", "tags": ["near-miss"]}
+{"id": "zalba-presuda", "question": "Koji je rok za žalbu na presudu u parničnom postupku?", "tags": ["near-miss"]}
+{"id": "branilac-pritvor", "question": "Kada osumnjičeni mora imati branioca?", "tags": ["near-miss"]}
+{"id": "administrativna-taksa-iznos", "question": "Koliko košta administrativna taksa za uvjerenje o državljanstvu?", "tags": ["near-miss"]}
+{"id": "izvrsenje-plata-sud", "question": "Koliki dio plate sud može zaplijeniti za dug banci?", "tags": ["near-miss"]}
+{"id": "ustavna-apelacija", "question": "U kom roku se podnosi apelacija Ustavnom sudu?", "tags": ["near-miss"]}
+{"id": "ombudsman-zalba", "question": "Kako se žali ombudsmanu?", "tags": ["near-miss"]}
+{"id": "javna-nabavka-zalba", "question": "Kako se žali na odluku u postupku javne nabavke?", "tags": ["near-miss"]}
+{"id": "zastita-podataka-prigovor", "question": "Kome se prijavljuje zloupotreba ličnih podataka na internetu?", "tags": ["near-miss"]}
+{"id": "notar-cijena", "question": "Koliko notar naplaćuje ovjeru ugovora?", "tags": ["near-miss"]}

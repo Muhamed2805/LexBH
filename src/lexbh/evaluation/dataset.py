@@ -8,7 +8,8 @@ like::
      "relevant": ["zakon-o-radu-fbih:cl-21"], "tags": ["keyword"]}
 
 ``relevant`` lists every article that answers the question. ``tags`` group cases in reports,
-and ``note`` can say why an article was chosen.
+and ``note`` can say why an article was chosen. A dataset of questions that no stored article
+answers has the same format without ``relevant``.
 """
 
 import json
@@ -56,9 +57,21 @@ class EvalCase(BaseModel):
     note: str | None = None
 
 
-def parse_cases(lines: Sequence[str], source: str) -> list[EvalCase]:
-    """Parse dataset lines. Error messages name ``source`` and the line number."""
-    cases: list[EvalCase] = []
+class UnanswerableCase(BaseModel):
+    """A question that no stored article answers."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: CaseId
+    question: Question
+    tags: Annotated[tuple[Tag, ...], AfterValidator(_distinct)] = ()
+    note: str | None = None
+
+
+def _parse[Case: (EvalCase, UnanswerableCase)](
+    lines: Sequence[str], source: str, kind: type[Case]
+) -> list[Case]:
+    cases: list[Case] = []
     seen: set[str] = set()
     for number, line in enumerate(lines, start=1):
         stripped = line.strip()
@@ -66,7 +79,7 @@ def parse_cases(lines: Sequence[str], source: str) -> list[EvalCase]:
             continue
         where = f"{source}, line {number}"
         try:
-            case = EvalCase.model_validate(json.loads(stripped))
+            case = kind.model_validate(json.loads(stripped))
         except json.JSONDecodeError as error:
             raise DatasetError(f"{where}: not valid JSON ({error.msg})") from None
         except ValidationError as error:
@@ -85,12 +98,31 @@ def parse_cases(lines: Sequence[str], source: str) -> list[EvalCase]:
     return cases
 
 
-def load_cases(path: Path) -> list[EvalCase]:
-    """Read and validate a dataset file."""
+def parse_cases(lines: Sequence[str], source: str) -> list[EvalCase]:
+    """Parse dataset lines. Error messages name ``source`` and the line number."""
+    return _parse(lines, source, EvalCase)
+
+
+def parse_unanswerable(lines: Sequence[str], source: str) -> list[UnanswerableCase]:
+    """Parse lines of a dataset of questions without an answer."""
+    return _parse(lines, source, UnanswerableCase)
+
+
+def _read_lines(path: Path) -> list[str]:
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         raise DatasetError(f"{path}: not UTF-8 text") from None
     except OSError as error:
         raise DatasetError(f"{path}: cannot read the file ({type(error).__name__})") from None
-    return parse_cases(text.splitlines(), str(path))
+    return text.splitlines()
+
+
+def load_cases(path: Path) -> list[EvalCase]:
+    """Read and validate a dataset file."""
+    return parse_cases(_read_lines(path), str(path))
+
+
+def load_unanswerable(path: Path) -> list[UnanswerableCase]:
+    """Read and validate a file of questions without an answer."""
+    return parse_unanswerable(_read_lines(path), str(path))

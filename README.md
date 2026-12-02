@@ -8,8 +8,9 @@ Herzegovina and cites the exact article behind each answer.
 > qualified lawyer about your situation.
 
 This repository currently contains the project foundation (the API service, database, migrations,
-tests, and CI), the law parser, storage of parsed laws in PostgreSQL, and search over stored
-articles by their words and by their meaning. Question answering is not built yet.
+tests, and CI), the law parser, storage of parsed laws in PostgreSQL, search over stored articles
+by their words and by their meaning, and a web page that answers questions with exact quotes from
+the laws. The agent is not built yet.
 
 ## Requirements
 
@@ -204,7 +205,38 @@ than semantic search here, because the weaker full-text ranking has an equal vot
 lower full-text weights that were tried clearly beat semantic search, so hybrid stays an option to
 measure again when more laws are stored.
 
+### Measuring answers
+
+`data/eval/unanswerable.jsonl` holds questions that no stored law answers, so LexBH must refuse
+them. The command below answers the questions of both datasets. It reports how often a right
+article is quoted and how often LexBH refuses:
+
+```powershell
+docker compose run --rm dev python -m lexbh.evaluation.answers data/eval/retrieval.jsonl data/eval/unanswerable.jsonl --errors
+```
+
+Results with `bge-m3`, the minimum score 0.55, and at most three quoted articles:
+
+| Questions with an answer | Number     |
+| ------------------------ | ---------- |
+| right article quoted     | 99 of 111  |
+| only wrong articles      | 9 of 111   |
+| refused                  | 3 of 111   |
+
+| Questions without an answer        | Refused  |
+| ---------------------------------- | -------- |
+| not about law                      | 12 of 12 |
+| about a law that is not stored     | 21 of 22 |
+| close to the topic of a stored law | 15 of 22 |
+
+The minimum score was chosen on these same questions, so expect somewhat worse results on new
+ones. LexBH still quotes wrong articles for some questions, most often when the topic is close to a
+stored law. Measure again whenever a law is added or the embedding model changes.
+
 ## Running the API
+
+The API needs the vectors described in [Search by meaning](#search-by-meaning), and the model
+weights that the indexing command downloads. Loading the model takes about 2.5 GB of memory.
 
 Build the API image and start PostgreSQL, which is published on `127.0.0.1:5433`:
 
@@ -228,10 +260,23 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 Invoke-RestMethod http://127.0.0.1:8000/ready
 ```
 
-| Endpoint      | Purpose   | Response                                       |
-| ------------- | --------- | ---------------------------------------------- |
-| `GET /health` | Liveness  | `200` without touching the database            |
-| `GET /ready`  | Readiness | `200` if the database answers, otherwise `503` |
+| Endpoint        | Purpose                | Response                                              |
+| --------------- | ---------------------- | ----------------------------------------------------- |
+| `GET /health`   | Liveness               | `200` without touching the database                   |
+| `GET /ready`    | Readiness              | `200` if the database answers, otherwise `503`        |
+| `GET /`         | Web page for questions | `200`                                                 |
+| `POST /api/ask` | Answer a question      | `200` with quotes or `no_answer`; `422` for a bad request; `503` if answers are unavailable |
+
+Then open <http://127.0.0.1:8000> to ask questions in the browser, or use the endpoint:
+
+```powershell
+$body = [Text.Encoding]::UTF8.GetBytes('{"question": "Koliko traje probni rad?"}')
+Invoke-RestMethod http://127.0.0.1:8000/api/ask -Method Post -ContentType 'application/json' -Body $body
+```
+
+No language model writes the answers. LexBH returns up to three whole articles, checks that each
+quote is exactly what the stored law says, and returns `no_answer` when no article is close enough.
+It can quote a wrong article, but it cannot invent legal text. It does not give legal advice.
 
 Stop everything and keep the database volume:
 

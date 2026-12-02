@@ -1,0 +1,3 @@
+# FIKTIVNO: questions that the fictional law in tests/fixtures/laws does not answer.
+{"id": "recept", "question": "Kako se pravi burek?", "tags": ["not-legal"]}
+{"id": "kazna", "question": "Kolika je kazna za prebrzu vožnju?", "tags": ["other-law"], "note": "The fictional law does not mention driving."}
