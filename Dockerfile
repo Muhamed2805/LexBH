@@ -18,12 +18,18 @@ ENV PATH="/opt/venv/bin:$PATH" \
     RUFF_CACHE_DIR=/tmp/ruff \
     PYTEST_ADDOPTS="-o cache_dir=/tmp/pytest"
 
+# The CPU build of torch comes from the PyTorch index, because PyPI serves the much larger CUDA
+# build. Local embedding models run on the CPU.
+ARG TORCH_VERSION=2.15.0
+
 WORKDIR /workspace
 COPY pyproject.toml README.md ./
 COPY src ./src
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /opt/venv/bin/pip install --no-cache-dir -e ".[dev]"
+    && /opt/venv/bin/pip install --no-cache-dir \
+        --index-url https://download.pytorch.org/whl/cpu "torch==${TORCH_VERSION}" \
+    && /opt/venv/bin/pip install --no-cache-dir -e ".[dev,embeddings]"
 
 
 # Keep this stage last so a plain docker build produces the production image.

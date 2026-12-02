@@ -1,11 +1,14 @@
 """Helpers shared by the command line tools."""
 
+from collections.abc import Callable
 from typing import TextIO
 
 from pydantic import ValidationError
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from lexbh.config import Settings
+from lexbh.embeddings.embedder import Embedder, EmbeddingError
+from lexbh.embeddings.models import EmbeddingModel
 
 # PostgreSQL error codes for a missing table and a missing function.
 _MISSING_SCHEMA_STATES = frozenset({"42P01", "42883"})
@@ -42,3 +45,23 @@ def database_problem(error: SQLAlchemyError) -> str:
             return "the database schema is out of date; run alembic upgrade head first"
         return f"database error ({type(error.orig).__name__})"
     return f"database error ({type(error).__name__})"
+
+
+EmbedderLoader = Callable[[EmbeddingModel], Embedder]
+
+
+class EmbedderLoadError(RuntimeError):
+    """Raised when an embedding model cannot be loaded."""
+
+
+def load_embedder(loader: EmbedderLoader, model: EmbeddingModel) -> Embedder:
+    """Load a model, naming only the exception type of failures that are not LexBH's own."""
+    try:
+        return loader(model)
+    except EmbeddingError as error:
+        raise EmbedderLoadError(f"cannot load {model.name}: {error}") from None
+    except Exception as error:
+        raise EmbedderLoadError(
+            f"cannot load {model.name} ({model.repository} at revision {model.revision}): "
+            f"{type(error).__name__}"
+        ) from error

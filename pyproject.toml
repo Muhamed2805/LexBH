@@ -27,6 +27,10 @@ dev = [
     "pytest-asyncio>=0.24,<2",
     "ruff>=0.8,<1",
 ]
+# Local embedding models. The Dockerfile installs a CPU build of torch first.
+embeddings = [
+    "sentence-transformers>=6.3,<7",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/lexbh"]
@@ -64,6 +68,11 @@ python_version = "3.12"
 strict = true
 mypy_path = "src"
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# Optional: installed only with the embeddings extra, and imported only when a model loads.
+module = ["sentence_transformers", "sentence_transformers.*"]
+ignore_missing_imports = true
 
 [tool.pydantic-mypy]
 init_forbid_extra = true

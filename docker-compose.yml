@@ -43,8 +43,13 @@ services:
     environment:
       LEXBH_ENVIRONMENT: test
       LEXBH_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Downloaded model weights live in a volume, so they survive container restarts.
+      HF_HOME: /models/huggingface
+      HF_HUB_DISABLE_TELEMETRY: "1"
     volumes:
       - .:/workspace
+      - lexbh_models:/models
 
 volumes:
   lexbh_pgdata:
+  lexbh_models:

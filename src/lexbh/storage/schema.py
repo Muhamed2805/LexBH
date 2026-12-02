@@ -6,6 +6,7 @@ their law. The migrations in ``migrations/versions`` must create exactly these t
 """
 
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
@@ -27,6 +28,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.engine import Connection
+from sqlalchemy.types import UserDefinedType
 
 from lexbh.ingestion.models import (
     DiagnosticCode,
@@ -255,4 +257,50 @@ law_diagnostics = Table(
     CheckConstraint(_one_of("severity", DiagnosticSeverity), name="severity_known"),
     CheckConstraint("line >= 1", name="line_positive"),
     CheckConstraint("source_offset >= 0", name="source_offset_not_negative"),
+)
+
+
+class Vector(UserDefinedType[list[float]]):
+    """A pgvector ``vector`` column without a fixed dimension, so models of any size fit.
+
+    Values are written by SQL that casts a text literal such as ``[0.1,0.2]``, and are never
+    read back into Python.
+    """
+
+    cache_ok = True
+
+    def get_col_spec(self, **kw: Any) -> str:
+        return "vector"
+
+
+# One row per embedding model whose vectors are stored. The repository and revision pin the
+# weights, because vectors from different weights cannot be compared with one another.
+embedding_models = Table(
+    "embedding_models",
+    metadata,
+    Column("name", Text, primary_key=True),
+    Column("repository", Text, nullable=False),
+    Column("revision", Text, nullable=False),
+    Column("dimensions", Integer, nullable=False),
+    Column("registered_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint(f"name ~ '{_LAW_ID_PATTERN}'", name="name_is_slug"),
+    CheckConstraint("dimensions > 0", name="dimensions_positive"),
+)
+
+# ``input_sha256`` is the SHA-256 of the embedded text, the chunk context and text joined by a
+# line break. A vector is written only while its chunk still has that text.
+chunk_embeddings = Table(
+    "chunk_embeddings",
+    metadata,
+    Column("chunk_id", Text, ForeignKey("chunks.id", ondelete="CASCADE"), primary_key=True),
+    Column(
+        "model",
+        Text,
+        ForeignKey("embedding_models.name", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("input_sha256", String(64), nullable=False),
+    Column("embedding", Vector, nullable=False),
+    Index(None, "model"),
+    CheckConstraint(f"input_sha256 ~ '{_SHA256_PATTERN}'", name="input_sha256_is_hex"),
 )

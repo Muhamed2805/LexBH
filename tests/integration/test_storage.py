@@ -41,6 +41,7 @@ LAW_TABLES = (
     "chunks",
     "law_diagnostics",
 )
+EMBEDDING_TABLES = ("embedding_models", "chunk_embeddings")
 
 
 def parse_with(source: str, **changes: Any) -> ParseResult:
@@ -322,6 +323,8 @@ async def create_from_metadata(database_url: str) -> None:
     engine = create_async_engine(database_url, poolclass=NullPool)
     try:
         async with engine.begin() as connection:
+            # Migration 0001 enables pgvector; the schema module only describes tables.
+            await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
             await connection.run_sync(metadata.create_all)
     finally:
         await engine.dispose()
@@ -338,7 +341,7 @@ def test_migrations_create_exactly_the_schema_module(
 
     for name in CATALOG_QUERIES:
         assert migrated[name] == reference[name], name
-    assert {row[0] for row in migrated["columns"]} == set(LAW_TABLES)
+    assert {row[0] for row in migrated["columns"]} == {*LAW_TABLES, *EMBEDDING_TABLES}
 
 
 def test_downgrade_to_0001_drops_the_law_tables(migrated_database_url: str) -> None:
