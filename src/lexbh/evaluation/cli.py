@@ -12,10 +12,32 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from lexbh.cli_support import DatabaseUrlError, database_problem, database_url, one_line, write
+from lexbh.cli_support import (
+    DatabaseUrlError,
+    EmbedderLoader,
+    EmbedderLoadError,
+    database_problem,
+    database_url,
+    load_embedder,
+    one_line,
+    write,
+)
+from lexbh.embeddings.embedder import Embedder, EmbeddingError, LocalEmbedder
+from lexbh.embeddings.models import DEFAULT_MODEL, MODELS, EmbeddingModel
+from lexbh.embeddings.store import (
+    EmbeddingModelMismatchError,
+    EmbeddingsNotReadyError,
+    require_current_vectors,
+)
 from lexbh.evaluation.dataset import DatasetError, EvalCase, load_cases
 from lexbh.evaluation.metrics import CaseResult, Summary, summarize_by_tag
-from lexbh.evaluation.run import RETRIEVERS, evaluate, missing_articles
+from lexbh.evaluation.run import (
+    EMBEDDING_RETRIEVERS,
+    RETRIEVERS,
+    build_retriever,
+    evaluate,
+    missing_articles,
+)
 
 _EXIT_DONE = 0
 _EXIT_FAILURE = 2
@@ -55,7 +77,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("dataset", type=Path, help="JSON Lines file of evaluation cases")
     parser.add_argument(
-        "--retriever", choices=sorted(RETRIEVERS), default="lexical", help="retrieval to measure"
+        "--retriever", choices=RETRIEVERS, default="lexical", help="retrieval to measure"
+    )
+    parser.add_argument(
+        "--model",
+        choices=sorted(MODELS),
+        default=DEFAULT_MODEL,
+        help=f"embedding model for semantic and hybrid retrieval (default: {DEFAULT_MODEL})",
     )
     parser.add_argument(
         "--k",
@@ -107,6 +135,7 @@ def _report(
     return {
         "dataset": str(args.dataset),
         "retriever": args.retriever,
+        "model": args.model if args.retriever in EMBEDDING_RETRIEVERS else None,
         "ks": list(ks),
         "summaries": [
             {
@@ -129,7 +158,9 @@ def _report(
     }
 
 
-async def _evaluate(url: str, cases: list[EvalCase], retriever: str) -> list[CaseResult]:
+async def _evaluate(
+    url: str, cases: list[EvalCase], args: argparse.Namespace, loader: EmbedderLoader
+) -> list[CaseResult]:
     engine = create_async_engine(url, poolclass=NullPool)
     try:
         async with engine.connect() as connection:
@@ -139,12 +170,18 @@ async def _evaluate(url: str, cases: list[EvalCase], retriever: str) -> list[Cas
                     f"{len(missing)} relevant articles are not stored: {', '.join(missing)}; "
                     "load the laws, or update the dataset if their articles were renumbered"
                 )
-            return await evaluate(connection, cases, RETRIEVERS[retriever])
+            embedder: Embedder | None = None
+            if args.retriever in EMBEDDING_RETRIEVERS:
+                model: EmbeddingModel = MODELS[args.model]
+                await require_current_vectors(connection, model)
+                embedder = await asyncio.to_thread(load_embedder, loader, model)
+            retriever = build_retriever(args.retriever, embedder)
+            return await evaluate(connection, cases, retriever)
     finally:
         await engine.dispose()
 
 
-def _run(args: argparse.Namespace) -> int:
+def _run(args: argparse.Namespace, loader: EmbedderLoader) -> int:
     ks = sorted(set(args.ks or DEFAULT_KS))
     try:
         cases = load_cases(args.dataset)
@@ -152,14 +189,24 @@ def _run(args: argparse.Namespace) -> int:
     except (DatasetError, DatabaseUrlError) as error:
         raise _EvaluationError(str(error)) from None
     try:
-        results = asyncio.run(_evaluate(url, cases, args.retriever))
+        results = asyncio.run(_evaluate(url, cases, args, loader))
+    except (
+        EmbeddingsNotReadyError,
+        EmbeddingModelMismatchError,
+        EmbeddingError,
+        EmbedderLoadError,
+    ) as error:
+        raise _EvaluationError(str(error)) from None
     except SQLAlchemyError as error:
         raise _EvaluationError(database_problem(error)) from error
     except OSError as error:
         raise _EvaluationError(f"cannot reach the database ({type(error).__name__})") from None
 
     summaries = summarize_by_tag(results, ks)
-    output = f"{args.retriever} retrieval, {len(cases)} cases\n{_table(summaries, ks)}"
+    name = args.retriever
+    if args.retriever in EMBEDDING_RETRIEVERS:
+        name = f"{name} ({args.model})"
+    output = f"{name} retrieval, {len(cases)} cases\n{_table(summaries, ks)}"
     if args.misses:
         output += f"\n{_misses(results, ks[-1])}"
     if args.report is not None:
@@ -172,10 +219,10 @@ def _run(args: argparse.Namespace) -> int:
     return _EXIT_DONE
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, loader: EmbedderLoader = LocalEmbedder) -> int:
     """Run the evaluation and return the process exit code."""
     try:
-        return _run(_build_parser().parse_args(argv))
+        return _run(_build_parser().parse_args(argv), loader)
     except _EvaluationError as error:
         write(sys.stderr, f"error: {one_line(str(error))}\n")
         return _EXIT_FAILURE

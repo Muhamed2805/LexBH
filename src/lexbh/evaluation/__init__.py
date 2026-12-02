@@ -2,7 +2,13 @@
 
 from lexbh.evaluation.dataset import DatasetError, EvalCase, load_cases, parse_cases
 from lexbh.evaluation.metrics import CaseResult, Summary, summarize, summarize_by_tag
-from lexbh.evaluation.run import RETRIEVERS, Retriever, evaluate, missing_articles
+from lexbh.evaluation.run import (
+    RETRIEVERS,
+    Retriever,
+    build_retriever,
+    evaluate,
+    missing_articles,
+)
 
 __all__ = [
     "RETRIEVERS",
@@ -11,6 +17,7 @@ __all__ = [
     "EvalCase",
     "Retriever",
     "Summary",
+    "build_retriever",
     "evaluate",
     "load_cases",
     "missing_articles",

@@ -4,6 +4,7 @@ import pytest
 
 from lexbh.evaluation import CaseResult, EvalCase, summarize, summarize_by_tag
 from lexbh.evaluation.metrics import distinct_articles
+from lexbh.evaluation.run import build_retriever, lexical_articles
 
 
 def result(relevant: list[str], ranking: list[str], tags: tuple[str, ...] = ()) -> CaseResult:
@@ -78,3 +79,11 @@ def test_summaries_by_tag_follow_the_overall_summary() -> None:
         ("rad", 2, 0.5),
         ("zup", 1, 1.0),
     ]
+
+
+def test_retrievers_that_embed_need_an_embedder() -> None:
+    with pytest.raises(ValueError, match=r"^semantic retrieval needs an embedder$"):
+        build_retriever("semantic")
+    with pytest.raises(ValueError, match=r"^unknown retriever 'guess'$"):
+        build_retriever("guess")
+    assert build_retriever("lexical") is lexical_articles

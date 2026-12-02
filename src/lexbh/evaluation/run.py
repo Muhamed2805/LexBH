@@ -1,24 +1,56 @@
 """Run evaluation cases against a retriever that ranks stored articles."""
 
+import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from lexbh.embeddings.embedder import Embedder
 from lexbh.evaluation.dataset import EvalCase
 from lexbh.evaluation.metrics import CaseResult, distinct_articles
-from lexbh.retrieval.lexical import MAX_LIMIT, search_lexical
+from lexbh.retrieval.lexical import MAX_LIMIT, SearchHit, search_lexical
+from lexbh.retrieval.semantic import search_hybrid, search_semantic
 
 Retriever = Callable[[AsyncConnection, str], Awaitable[list[str]]]
 """Return the ids of the articles that answer a question, best first."""
 
+RETRIEVERS = ("lexical", "semantic", "hybrid")
+EMBEDDING_RETRIEVERS = frozenset({"semantic", "hybrid"})
 
-async def lexical_articles(connection: AsyncConnection, question: str) -> list[str]:
-    hits = await search_lexical(connection, question, limit=MAX_LIMIT)
+
+def _articles(hits: Sequence[SearchHit]) -> list[str]:
     return distinct_articles(hit.article_id for hit in hits)
 
 
-RETRIEVERS: dict[str, Retriever] = {"lexical": lexical_articles}
+async def lexical_articles(connection: AsyncConnection, question: str) -> list[str]:
+    return _articles(await search_lexical(connection, question, limit=MAX_LIMIT))
+
+
+def build_retriever(name: str, embedder: Embedder | None = None) -> Retriever:
+    """Return the named retriever. Semantic and hybrid retrieval need an embedder."""
+    if name == "lexical":
+        return lexical_articles
+    if name not in EMBEDDING_RETRIEVERS:
+        raise ValueError(f"unknown retriever {name!r}")
+    if embedder is None:
+        raise ValueError(f"{name} retrieval needs an embedder")
+    model = embedder.model
+
+    async def embed(question: str) -> list[float]:
+        (vector,) = await asyncio.to_thread(embedder.embed_queries, [question])
+        return vector
+
+    async def semantic(connection: AsyncConnection, question: str) -> list[str]:
+        vector = await embed(question)
+        return _articles(await search_semantic(connection, vector, model, limit=MAX_LIMIT))
+
+    async def hybrid(connection: AsyncConnection, question: str) -> list[str]:
+        vector = await embed(question)
+        return _articles(await search_hybrid(connection, question, vector, model, limit=MAX_LIMIT))
+
+    return semantic if name == "semantic" else hybrid
+
 
 _STORED = text("SELECT id FROM articles WHERE id = ANY(CAST(:ids AS text[]))")
 

@@ -12,12 +12,25 @@ from sqlalchemy.pool import NullPool
 
 from lexbh.cli_support import (
     DatabaseUrlError,
+    EmbedderLoader,
+    EmbedderLoadError,
     database_problem,
     database_url,
+    load_embedder,
     one_line,
     write,
 )
+from lexbh.embeddings.embedder import EmbeddingError, LocalEmbedder
+from lexbh.embeddings.models import DEFAULT_MODEL, MODELS
+from lexbh.embeddings.store import (
+    EmbeddingModelMismatchError,
+    EmbeddingsNotReadyError,
+    require_current_vectors,
+)
 from lexbh.retrieval.lexical import DEFAULT_LIMIT, MAX_LIMIT, SearchHit, search_lexical
+from lexbh.retrieval.semantic import search_hybrid, search_semantic
+
+MODES = ("lexical", "semantic", "hybrid")
 
 _EXIT_FOUND = 0
 _EXIT_NOTHING = 1
@@ -49,7 +62,10 @@ def _limit(value: str) -> int:
 def _build_parser() -> argparse.ArgumentParser:
     parser = _ArgumentParser(
         prog="python -m lexbh.retrieval.cli",
-        description="Search the stored laws by their words and print the best chunks.",
+        description=(
+            "Search the stored laws by their words, their meaning, or both, "
+            "and print the best chunks."
+        ),
         allow_abbrev=False,
     )
     parser.add_argument("question", help="question or keywords, in Latin or Cyrillic script")
@@ -61,6 +77,15 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--law-id", action="append", dest="law_ids", help="search only this law; repeatable"
+    )
+    parser.add_argument(
+        "--mode", choices=MODES, default="lexical", help="how to search (default: lexical)"
+    )
+    parser.add_argument(
+        "--model",
+        choices=sorted(MODELS),
+        default=DEFAULT_MODEL,
+        help=f"embedding model for semantic and hybrid search (default: {DEFAULT_MODEL})",
     )
     return parser
 
@@ -82,24 +107,43 @@ def _render(hits: list[SearchHit]) -> str:
     return "\n".join(lines)
 
 
-async def _search(url: str, args: argparse.Namespace) -> list[SearchHit]:
+async def _search(url: str, args: argparse.Namespace, loader: EmbedderLoader) -> list[SearchHit]:
     engine = create_async_engine(url, poolclass=NullPool)
     try:
         async with engine.connect() as connection:
-            return await search_lexical(
-                connection, args.question, limit=args.limit, law_ids=args.law_ids
+            if args.mode == "lexical":
+                return await search_lexical(
+                    connection, args.question, limit=args.limit, law_ids=args.law_ids
+                )
+            model = MODELS[args.model]
+            await require_current_vectors(connection, model)
+            embedder = await asyncio.to_thread(load_embedder, loader, model)
+            (vector,) = await asyncio.to_thread(embedder.embed_queries, [args.question])
+            if args.mode == "semantic":
+                return await search_semantic(
+                    connection, vector, model, limit=args.limit, law_ids=args.law_ids
+                )
+            return await search_hybrid(
+                connection, args.question, vector, model, limit=args.limit, law_ids=args.law_ids
             )
     finally:
         await engine.dispose()
 
 
-def _run(args: argparse.Namespace) -> int:
+def _run(args: argparse.Namespace, loader: EmbedderLoader) -> int:
     try:
         url = database_url()
     except DatabaseUrlError as error:
         raise _SearchError(str(error)) from None
     try:
-        hits = asyncio.run(_search(url, args))
+        hits = asyncio.run(_search(url, args, loader))
+    except (
+        EmbeddingsNotReadyError,
+        EmbeddingModelMismatchError,
+        EmbeddingError,
+        EmbedderLoadError,
+    ) as error:
+        raise _SearchError(str(error)) from None
     except SQLAlchemyError as error:
         raise _SearchError(database_problem(error)) from error
     except OSError as error:
@@ -111,10 +155,10 @@ def _run(args: argparse.Namespace) -> int:
     return _EXIT_FOUND
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, loader: EmbedderLoader = LocalEmbedder) -> int:
     """Run the search and return the process exit code."""
     try:
-        return _run(_build_parser().parse_args(argv))
+        return _run(_build_parser().parse_args(argv), loader)
     except _SearchError as error:
         write(sys.stderr, f"error: {one_line(str(error))}\n")
         return _EXIT_FAILURE

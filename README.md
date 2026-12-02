@@ -8,8 +8,8 @@ Herzegovina and cites the exact article behind each answer.
 > qualified lawyer about your situation.
 
 This repository currently contains the project foundation (the API service, database, migrations,
-tests, and CI), the law parser, storage of parsed laws in PostgreSQL, and full-text search over
-stored articles. Question answering is not built yet.
+tests, and CI), the law parser, storage of parsed laws in PostgreSQL, and search over stored
+articles by their words and by their meaning. Question answering is not built yet.
 
 ## Requirements
 
@@ -131,6 +131,34 @@ finds chunks, `1` when nothing matches, and `2` on an error.
 After a migration that changes chunking, load each law again. A law whose stored rows would change
 is replaced, and an unchanged law is skipped.
 
+### Search by meaning
+
+Full-text search misses articles that answer a question in other words. Search by meaning compares
+vectors instead: an embedding model turns each chunk and each question into a vector, and the
+closest chunks win. Create the vectors after loading laws:
+
+```powershell
+docker compose run --rm dev python -m lexbh.embeddings.cli
+docker compose run --rm dev python -m lexbh.retrieval.cli "rok za žalbu" --mode semantic
+```
+
+- The first run downloads the model (about 2.3 GB) into the `lexbh_models` volume. Models run
+  locally on the CPU, so no question or law text leaves the machine.
+- Indexing embeds only chunks without a current vector, and it saves each batch, so an interrupted
+  run continues where it stopped.
+- Loading a changed law deletes the vectors of its chunks, so run the indexing again. Search by
+  meaning refuses to run while any chunk lacks a current vector.
+- Each model is pinned to one revision of its weights. After a revision change, use `--rebuild`.
+
+`--mode hybrid` fuses both rankings with reciprocal rank fusion, and `--model` selects another
+registered model. `lexical` stays the default mode because it needs no model.
+
+| Exit code of the indexing | Meaning                                           |
+| ------------------------- | ------------------------------------------------- |
+| `0`                       | Every chunk has a current vector                  |
+| `1`                       | Some chunks changed during the run, so run again  |
+| `2`                       | Usage error, model problem, or a database error   |
+
 ## Measuring retrieval
 
 `data/eval/retrieval.jsonl` holds questions in everyday words, each with the articles that answer
@@ -147,8 +175,34 @@ docker compose run --rm dev python -m lexbh.evaluation.cli data/eval/retrieval.j
 
 The command first checks that every answering article is stored, so load the laws named in the
 dataset header before you run it. `--k` (repeatable) sets the rank cutoffs, and `--retriever`
-selects the retrieval to measure. Compare retrieval changes on this dataset, and never change
-a case to suit a retriever.
+selects the retrieval to measure (`lexical`, `semantic`, or `hybrid`). Compare retrieval changes on
+this dataset, and never change a case to suit a retriever.
+
+Results on 111 questions over 504 chunks of two laws:
+
+| Retrieval              | hit@1 | hit@10 | MRR   |
+| ---------------------- | ----- | ------ | ----- |
+| lexical                | 0.360 | 0.676  | 0.458 |
+| semantic, `bge-m3`     | 0.775 | 0.991  | 0.852 |
+| hybrid, `bge-m3`       | 0.523 | 0.883  | 0.650 |
+
+These are the embedding models compared, with semantic search only:
+
+| Model                                   | hit@1 | hit@10 | MRR   |
+| --------------------------------------- | ----- | ------ | ----- |
+| `bge-m3` (default)                      | 0.775 | 0.991  | 0.852 |
+| `snowflake-arctic-embed-l-v2.0`         | 0.766 | 0.982  | 0.851 |
+| `multilingual-e5-large`                 | 0.703 | 0.955  | 0.809 |
+| `multilingual-e5-base`                  | 0.667 | 0.973  | 0.765 |
+| `Qwen3-Embedding-0.6B`                  | 0.541 | 0.883  | 0.671 |
+| `paraphrase-multilingual-mpnet-base-v2` | 0.396 | 0.847  | 0.555 |
+
+Read these numbers with care. The set is small, and the gap between the first two models is one
+question. The answering articles were chosen without a lawyer's review. The last model reads only
+128 tokens, and the e5 models read 512, so they can cut off long chunks. Hybrid search is worse
+than semantic search here, because the weaker full-text ranking has an equal vote. None of the
+lower full-text weights that were tried clearly beat semantic search, so hybrid stays an option to
+measure again when more laws are stored.
 
 ## Running the API
 
