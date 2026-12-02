@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     database_max_overflow: int = Field(default=10, ge=0)
     readiness_timeout_seconds: float = Field(default=2.0, gt=0)
 
+    # Answering loads an embedding model, so it needs the embeddings extra.
+    answers_enabled: bool = False
+
     @field_validator("database_url")
     @classmethod
     def require_asyncpg_driver(cls, value: SecretStr) -> SecretStr:

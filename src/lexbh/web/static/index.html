@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="bs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LexBH</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <h1>LexBH</h1>
+    <p>Postavite pitanje o zakonima BiH. Odgovor je tačan tekst zakona, s brojem člana.</p>
+    <form id="form">
+      <label for="question">Pitanje</label>
+      <textarea id="question" rows="3" minlength="3" maxlength="500" required
+        placeholder="Npr. Koliko dana godišnjeg odmora imam?"></textarea>
+      <button id="submit" type="submit">Pitaj</button>
+    </form>
+    <p id="status" role="status"></p>
+    <section id="results" aria-label="Članovi zakona"></section>
+    <footer>
+      LexBH nije pravni savjet. Prikazani član može biti pogrešan, a zakon je možda izmijenjen.
+      Prije nego što se oslonite na njega, provjerite službene novine ili pitajte pravnika.
+    </footer>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

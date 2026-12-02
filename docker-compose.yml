@@ -20,7 +20,9 @@ services:
       start_period: 10s
 
   api:
-    build: .
+    build:
+      context: .
+      target: runtime-embeddings
     restart: unless-stopped
     depends_on:
       db:
@@ -28,7 +30,13 @@ services:
     environment:
       LEXBH_ENVIRONMENT: ${LEXBH_ENVIRONMENT:-local}
       LEXBH_LOG_LEVEL: ${LEXBH_LOG_LEVEL:-INFO}
+      LEXBH_ANSWERS_ENABLED: "true"
+      # The dev container downloads the model weights. The API only reads them.
+      HF_HOME: /models/huggingface
+      HF_HUB_OFFLINE: "1"
       LEXBH_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    volumes:
+      - lexbh_models:/models:ro
     ports:
       - "127.0.0.1:8000:8000"
 
