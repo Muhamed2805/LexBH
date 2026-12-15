@@ -65,6 +65,7 @@ class _FrozenModel(BaseModel):
 
 LawId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
 Offset = Annotated[int, Field(ge=0)]
+SourceUrl = Annotated[str, StringConstraints(pattern=r"^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/\S*)?$")]
 
 
 class LawMetadata(_FrozenModel):
@@ -76,6 +77,9 @@ class LawMetadata(_FrozenModel):
     gazette_citation: str | None = None
     published_on: date | None = None
     effective_from: date | None = None
+    source_url: SourceUrl | None = None
+    official: bool = False
+    """Whether the text comes from an official gazette, not from an unofficial copy."""
 
 
 class StructureHeading(_FrozenModel):
@@ -180,6 +184,32 @@ class PdfFootnote(_FrozenModel):
     text: str
 
 
+class PdfRunningLine(_FrozenModel):
+    """A line repeated at the top or bottom of most pages, removed from the text."""
+
+    text: str
+    pages: Annotated[int, Field(ge=1)]
+
+
+class GlyphReplacement(_FrozenModel):
+    """Text for a glyph that the PDF does not map to a character, checked against the print.
+
+    The replacements of one page apply to its unmapped glyphs in reading order.
+    """
+
+    page: PageNumber
+    text: Annotated[str, StringConstraints(pattern=r"^\S{1,8}$")]
+
+
+class PdfReplacedGlyph(_FrozenModel):
+    """An unmapped glyph that was replaced, with the line it now stands in, for review."""
+
+    page: PageNumber
+    glyph: str
+    text: str
+    line: str
+
+
 class PdfExtraction(_FrozenModel):
     """Text extracted from the text layer of a PDF. Page numbers in the tuples are 1-based."""
 
@@ -189,3 +219,5 @@ class PdfExtraction(_FrozenModel):
     empty_pages: tuple[PageNumber, ...]
     unmatched_page_number_candidates: tuple[PageNumber, ...]
     footnotes: tuple[PdfFootnote, ...] = ()
+    running_lines: tuple[PdfRunningLine, ...] = ()
+    replaced_glyphs: tuple[PdfReplacedGlyph, ...] = ()

@@ -1,11 +1,19 @@
-# LexBH retrieval evaluation set, version 1.
+# LexBH retrieval evaluation set, version 2.
 #
 # Each case is a question in the words of a non-lawyer and the stored articles that answer it.
 # The questions are original wording and quote no legal text. Article ids refer to:
 #   zakon-o-radu-fbih              Zakon o radu (Federacija BiH)
 #   zakon-o-upravnom-postupku-bih  Zakon o upravnom postupku (BiH)
+#   zakon-o-radu-rs                Zakon o radu (Republika Srpska)
+#   porodicni-zakon-fbih           Porodični zakon (Federacija BiH)
+#   zakon-o-nasljedivanju-fbih     Zakon o nasljeđivanju (Federacija BiH)
+#   zakon-o-saobracaju-bih         Zakon o osnovama bezbjednosti saobraćaja na putevima (BiH)
+#   zakon-o-zastiti-potrosaca-bih  Zakon o zaštiti potrošača u Bosni i Hercegovini
 #
-# Tags: the law ("rad", "zup") and the style of the question:
+# A question that an entity answers names its place, as a visitor of the web page can.
+#
+# Tags: the law ("rad", "zup", "rad-rs", "porodica", "nasljedstvo", "saobracaj", "potrosaci")
+# and the style of the question:
 #   keyword        uses the words of the article
 #   paraphrase     uses everyday words that differ from the article
 #   cyrillic       written in Cyrillic script
@@ -15,64 +23,64 @@
 # reviewed them. Change a case only after reading the articles again, and never tune cases
 # to a retriever's results.
 
-{"id": "rad-probni-rad-trajanje", "question": "Koliko najduže može trajati probni rad?", "relevant": ["zakon-o-radu-fbih:cl-21"], "tags": ["rad", "keyword"]}
-{"id": "rad-probni-rad-prekid", "question": "Ako mi prekinu probni rad prije vremena, koliki je otkazni rok?", "relevant": ["zakon-o-radu-fbih:cl-21"], "tags": ["rad", "keyword"]}
-{"id": "rad-odredjeno-stalni-posao", "question": "Koliko dugo me poslodavac može držati na ugovorima na određeno prije nego što moram dobiti stalni posao?", "relevant": ["zakon-o-radu-fbih:cl-22"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-bez-pisanog-ugovora", "question": "Radim kod poslodavca bez ikakvog potpisanog ugovora, da li se smatra da sam u radnom odnosu?", "relevant": ["zakon-o-radu-fbih:cl-24"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-najmanje-godina", "question": "Sa koliko godina dijete smije početi raditi?", "relevant": ["zakon-o-radu-fbih:cl-20"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-od-kuce", "question": "Može li se ugovoriti rad od kuće?", "relevant": ["zakon-o-radu-fbih:cl-26"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-kopija-prijave-osiguranja", "question": "Do kada poslodavac mora da mi da kopiju prijave na zdravstveno i penzijsko osiguranje?", "relevant": ["zakon-o-radu-fbih:cl-28"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-pitanje-o-trudnoci", "question": "Smije li me poslodavac na razgovoru za posao pitati jesam li trudna?", "relevant": ["zakon-o-radu-fbih:cl-60", "zakon-o-radu-fbih:cl-29"], "tags": ["rad", "paraphrase"], "note": "Član 60 stav 3 forbids asking about pregnancy; član 29 limits questions at selection."}
-{"id": "rad-pripravnik-plata", "question": "Koliki dio plate dobija pripravnik?", "relevant": ["zakon-o-radu-fbih:cl-32"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-puno-radno-vrijeme", "question": "Koliko sati sedmično traje puno radno vrijeme?", "relevant": ["zakon-o-radu-fbih:cl-36"], "tags": ["rad", "keyword"]}
-{"id": "rad-prekovremeni-najvise", "question": "Koliko prekovremenih sati sedmično smijem raditi?", "relevant": ["zakon-o-radu-fbih:cl-38"], "tags": ["rad", "keyword"]}
-{"id": "rad-prekovremeni-trudnica", "question": "Može li trudnica raditi prekovremeno?", "relevant": ["zakon-o-radu-fbih:cl-38"], "tags": ["rad", "keyword"]}
-{"id": "rad-nocni-rad-pocetak", "question": "Od koliko sati se rad smatra noćnim radom?", "relevant": ["zakon-o-radu-fbih:cl-40"], "tags": ["rad", "keyword"]}
-{"id": "rad-pauza", "question": "Imam li pravo na pauzu ako radim osam sati dnevno?", "relevant": ["zakon-o-radu-fbih:cl-44"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-izmedju-smjena", "question": "Koliko sati moram imati slobodno između dvije smjene?", "relevant": ["zakon-o-radu-fbih:cl-45"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-slobodan-dan-u-sedmici", "question": "Mogu li me natjerati da radim na svoj slobodan dan u sedmici?", "relevant": ["zakon-o-radu-fbih:cl-46"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-godisnji-trajanje", "question": "Koliko dana godišnjeg odmora imam pravo?", "relevant": ["zakon-o-radu-fbih:cl-47"], "tags": ["rad", "keyword"]}
-{"id": "rad-godisnji-prvo-zaposlenje", "question": "Prvi put sam se zaposlio, kada mogu ići na godišnji?", "relevant": ["zakon-o-radu-fbih:cl-48"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-godisnji-drugi-dio", "question": "Do kada moram iskoristiti drugi dio godišnjeg odmora iz prošle godine?", "relevant": ["zakon-o-radu-fbih:cl-50"], "tags": ["rad", "keyword"]}
-{"id": "rad-godisnji-umjesto-novac", "question": "Može li mi poslodavac isplatiti pare umjesto da idem na godišnji?", "relevant": ["zakon-o-radu-fbih:cl-51"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-slobodni-dani-vjencanje", "question": "Koliko slobodnih dana dobijem kad se ženim?", "relevant": ["zakon-o-radu-fbih:cl-53"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-davalac-krvi", "question": "Da li dobrovoljni davalac krvi dobija slobodan dan?", "relevant": ["zakon-o-radu-fbih:cl-53"], "tags": ["rad", "keyword"]}
-{"id": "rad-vjerski-praznici", "question": "Imam li pravo na slobodne dane za vjerske praznike?", "relevant": ["zakon-o-radu-fbih:cl-54"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-otkaz-trudnici", "question": "Može li me šef otpustiti dok sam trudna?", "relevant": ["zakon-o-radu-fbih:cl-60"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-porodiljsko-trajanje", "question": "Koliko traje porodiljsko bolovanje?", "relevant": ["zakon-o-radu-fbih:cl-62"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-porodjajno-otac", "question": "Može li otac koristiti porođajno odsustvo umjesto majke?", "relevant": ["zakon-o-radu-fbih:cl-62"], "tags": ["rad", "keyword"]}
-{"id": "rad-dojenje", "question": "Koliko pauze dnevno ima majka koja doji dijete?", "relevant": ["zakon-o-radu-fbih:cl-65"], "tags": ["rad", "keyword"]}
-{"id": "rad-praznik-veca-plata", "question": "Da li mi pripada veća plata za rad na državni praznik?", "relevant": ["zakon-o-radu-fbih:cl-76"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-rok-isplate-plate", "question": "U kojem roku poslodavac mora isplatiti platu?", "relevant": ["zakon-o-radu-fbih:cl-79"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-neisplacena-plata-obracun", "question": "Poslodavac mi nije isplatio platu, šta mi mora dati do kraja mjeseca?", "relevant": ["zakon-o-radu-fbih:cl-80"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-odbitak-od-plate", "question": "Smije li poslodavac sam skinuti dug sa moje plate?", "relevant": ["zakon-o-radu-fbih:cl-82"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-konkurencija-nakon-odlaska", "question": "Mogu li nakon odlaska iz firme raditi za konkurenciju?", "relevant": ["zakon-o-radu-fbih:cl-86", "zakon-o-radu-fbih:cl-87"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-steta-na-masini", "question": "Moram li platiti štetu ako slučajno pokvarim mašinu na poslu?", "relevant": ["zakon-o-radu-fbih:cl-89"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-prestanak-zbog-godina", "question": "Kada mi automatski prestaje ugovor zbog godina starosti?", "relevant": ["zakon-o-radu-fbih:cl-94"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-otkazni-rok-najkraci", "question": "Koliki je najkraći otkazni rok kada poslodavac daje otkaz?", "relevant": ["zakon-o-radu-fbih:cl-105"], "tags": ["rad", "keyword"]}
-{"id": "rad-otkaz-bez-otkaznog-roka", "question": "Kada poslodavac može dati otkaz odmah, bez otkaznog roka?", "relevant": ["zakon-o-radu-fbih:cl-97"], "tags": ["rad", "keyword"]}
-{"id": "rad-upozorenje-prije-otkaza", "question": "Mora li me poslodavac prvo pismeno upozoriti prije otkaza zbog manjeg prekršaja?", "relevant": ["zakon-o-radu-fbih:cl-97"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-otkaz-zbog-bolovanja", "question": "Mogu li dobiti otkaz zato što sam na bolovanju?", "relevant": ["zakon-o-radu-fbih:cl-98"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-radnik-odlazi-odmah", "question": "Mogu li ja dati otkaz odmah ako mi poslodavac ne plaća?", "relevant": ["zakon-o-radu-fbih:cl-99"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-odbrana-prije-otkaza", "question": "Moram li dobiti priliku da se branim prije otkaza?", "relevant": ["zakon-o-radu-fbih:cl-101"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-ko-dokazuje-otkaz", "question": "Ko mora dokazati na sudu da je otkaz bio opravdan?", "relevant": ["zakon-o-radu-fbih:cl-102"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-otkaz-pisano-obrazlozen", "question": "Da li otkaz mora biti u pisanoj formi i obrazložen?", "relevant": ["zakon-o-radu-fbih:cl-104"], "tags": ["rad", "keyword"]}
-{"id": "rad-otpremnina", "question": "Koliku otpremninu dobijam ako me otpuste nakon deset godina rada?", "relevant": ["zakon-o-radu-fbih:cl-111"], "tags": ["rad", "keyword"]}
-{"id": "rad-sindikalni-povjerenik", "question": "Može li se otpustiti sindikalni povjerenik?", "relevant": ["zakon-o-radu-fbih:cl-103"], "tags": ["rad", "keyword"]}
-{"id": "rad-premjestaj-bez-pristanka", "question": "Može li me poslodavac privremeno prebaciti na drugo radno mjesto bez mog pristanka?", "relevant": ["zakon-o-radu-fbih:cl-108"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-zahtjev-za-zastitu-prava", "question": "U kojem roku moram tražiti od poslodavca zaštitu prava prije tužbe?", "relevant": ["zakon-o-radu-fbih:cl-114"], "tags": ["rad", "keyword"]}
-{"id": "rad-rok-za-tuzbu", "question": "Koliko imam vremena da podnesem tužbu sudu protiv poslodavca?", "relevant": ["zakon-o-radu-fbih:cl-114"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-zastara-plate", "question": "Kada zastarijeva neisplaćena plata?", "relevant": ["zakon-o-radu-fbih:cl-115"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-mobing", "question": "Šta se smatra mobingom na poslu?", "relevant": ["zakon-o-radu-fbih:cl-9"], "tags": ["rad", "keyword"]}
-{"id": "rad-pravilnik-o-radu", "question": "Koja firma mora imati pravilnik o radu?", "relevant": ["zakon-o-radu-fbih:cl-118"], "tags": ["rad", "keyword"]}
-{"id": "rad-vijece-zaposlenika", "question": "Koliko radnika treba da bi se formiralo vijeće zaposlenika?", "relevant": ["zakon-o-radu-fbih:cl-119"], "tags": ["rad", "keyword"]}
-{"id": "rad-strajk", "question": "Kada sindikat smije početi štrajk?", "relevant": ["zakon-o-radu-fbih:cl-156"], "tags": ["rad", "keyword"]}
-{"id": "rad-povremeni-poslovi", "question": "Koliko dana godišnje se smije raditi na ugovor o privremenim i povremenim poslovima?", "relevant": ["zakon-o-radu-fbih:cl-166"], "tags": ["rad", "keyword"]}
-{"id": "rad-kazna-za-kasnjenje-plate", "question": "Kolika je kazna za poslodavca koji kasni sa platom?", "relevant": ["zakon-o-radu-fbih:cl-172"], "tags": ["rad", "paraphrase"]}
-{"id": "rad-cirilica-godisnji", "question": "Колико дана годишњег одмора ми припада?", "relevant": ["zakon-o-radu-fbih:cl-47"], "tags": ["rad", "cyrillic"]}
-{"id": "rad-cirilica-otkazni-rok", "question": "Колики је отказни рок?", "relevant": ["zakon-o-radu-fbih:cl-105"], "tags": ["rad", "cyrillic"]}
-{"id": "rad-bez-kvacica-prekovremeni", "question": "koliko prekovremenih sati smijem raditi sedmicno", "relevant": ["zakon-o-radu-fbih:cl-38"], "tags": ["rad", "no-diacritics"]}
-{"id": "rad-bez-kvacica-porodjajno", "question": "koliko traje porodjajno odsustvo", "relevant": ["zakon-o-radu-fbih:cl-62"], "tags": ["rad", "no-diacritics"]}
+{"id": "rad-probni-rad-trajanje", "question": "Koliko najduže može trajati probni rad?", "relevant": ["zakon-o-radu-fbih:cl-21"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-probni-rad-prekid", "question": "Ako mi prekinu probni rad prije vremena, koliki je otkazni rok?", "relevant": ["zakon-o-radu-fbih:cl-21"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-odredjeno-stalni-posao", "question": "Koliko dugo me poslodavac može držati na ugovorima na određeno prije nego što moram dobiti stalni posao?", "relevant": ["zakon-o-radu-fbih:cl-22"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-bez-pisanog-ugovora", "question": "Radim kod poslodavca bez ikakvog potpisanog ugovora, da li se smatra da sam u radnom odnosu?", "relevant": ["zakon-o-radu-fbih:cl-24"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-najmanje-godina", "question": "Sa koliko godina dijete smije početi raditi?", "relevant": ["zakon-o-radu-fbih:cl-20"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-od-kuce", "question": "Može li se ugovoriti rad od kuće?", "relevant": ["zakon-o-radu-fbih:cl-26"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-kopija-prijave-osiguranja", "question": "Do kada poslodavac mora da mi da kopiju prijave na zdravstveno i penzijsko osiguranje?", "relevant": ["zakon-o-radu-fbih:cl-28"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-pitanje-o-trudnoci", "question": "Smije li me poslodavac na razgovoru za posao pitati jesam li trudna?", "relevant": ["zakon-o-radu-fbih:cl-60", "zakon-o-radu-fbih:cl-29"], "place": "FBIH", "tags": ["rad", "paraphrase"], "note": "Član 60 stav 3 forbids asking about pregnancy; član 29 limits questions at selection."}
+{"id": "rad-pripravnik-plata", "question": "Koliki dio plate dobija pripravnik?", "relevant": ["zakon-o-radu-fbih:cl-32"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-puno-radno-vrijeme", "question": "Koliko sati sedmično traje puno radno vrijeme?", "relevant": ["zakon-o-radu-fbih:cl-36"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-prekovremeni-najvise", "question": "Koliko prekovremenih sati sedmično smijem raditi?", "relevant": ["zakon-o-radu-fbih:cl-38"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-prekovremeni-trudnica", "question": "Može li trudnica raditi prekovremeno?", "relevant": ["zakon-o-radu-fbih:cl-38"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-nocni-rad-pocetak", "question": "Od koliko sati se rad smatra noćnim radom?", "relevant": ["zakon-o-radu-fbih:cl-40"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-pauza", "question": "Imam li pravo na pauzu ako radim osam sati dnevno?", "relevant": ["zakon-o-radu-fbih:cl-44"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-izmedju-smjena", "question": "Koliko sati moram imati slobodno između dvije smjene?", "relevant": ["zakon-o-radu-fbih:cl-45"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-slobodan-dan-u-sedmici", "question": "Mogu li me natjerati da radim na svoj slobodan dan u sedmici?", "relevant": ["zakon-o-radu-fbih:cl-46"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-godisnji-trajanje", "question": "Koliko dana godišnjeg odmora imam pravo?", "relevant": ["zakon-o-radu-fbih:cl-47"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-godisnji-prvo-zaposlenje", "question": "Prvi put sam se zaposlio, kada mogu ići na godišnji?", "relevant": ["zakon-o-radu-fbih:cl-48"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-godisnji-drugi-dio", "question": "Do kada moram iskoristiti drugi dio godišnjeg odmora iz prošle godine?", "relevant": ["zakon-o-radu-fbih:cl-50"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-godisnji-umjesto-novac", "question": "Može li mi poslodavac isplatiti pare umjesto da idem na godišnji?", "relevant": ["zakon-o-radu-fbih:cl-51"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-slobodni-dani-vjencanje", "question": "Koliko slobodnih dana dobijem kad se ženim?", "relevant": ["zakon-o-radu-fbih:cl-53"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-davalac-krvi", "question": "Da li dobrovoljni davalac krvi dobija slobodan dan?", "relevant": ["zakon-o-radu-fbih:cl-53"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-vjerski-praznici", "question": "Imam li pravo na slobodne dane za vjerske praznike?", "relevant": ["zakon-o-radu-fbih:cl-54"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-otkaz-trudnici", "question": "Može li me šef otpustiti dok sam trudna?", "relevant": ["zakon-o-radu-fbih:cl-60"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-porodiljsko-trajanje", "question": "Koliko traje porodiljsko bolovanje?", "relevant": ["zakon-o-radu-fbih:cl-62"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-porodjajno-otac", "question": "Može li otac koristiti porođajno odsustvo umjesto majke?", "relevant": ["zakon-o-radu-fbih:cl-62"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-dojenje", "question": "Koliko pauze dnevno ima majka koja doji dijete?", "relevant": ["zakon-o-radu-fbih:cl-65"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-praznik-veca-plata", "question": "Da li mi pripada veća plata za rad na državni praznik?", "relevant": ["zakon-o-radu-fbih:cl-76"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-rok-isplate-plate", "question": "U kojem roku poslodavac mora isplatiti platu?", "relevant": ["zakon-o-radu-fbih:cl-79"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-neisplacena-plata-obracun", "question": "Poslodavac mi nije isplatio platu, šta mi mora dati do kraja mjeseca?", "relevant": ["zakon-o-radu-fbih:cl-80"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-odbitak-od-plate", "question": "Smije li poslodavac sam skinuti dug sa moje plate?", "relevant": ["zakon-o-radu-fbih:cl-82"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-konkurencija-nakon-odlaska", "question": "Mogu li nakon odlaska iz firme raditi za konkurenciju?", "relevant": ["zakon-o-radu-fbih:cl-86", "zakon-o-radu-fbih:cl-87"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-steta-na-masini", "question": "Moram li platiti štetu ako slučajno pokvarim mašinu na poslu?", "relevant": ["zakon-o-radu-fbih:cl-89"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-prestanak-zbog-godina", "question": "Kada mi automatski prestaje ugovor zbog godina starosti?", "relevant": ["zakon-o-radu-fbih:cl-94"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-otkazni-rok-najkraci", "question": "Koliki je najkraći otkazni rok kada poslodavac daje otkaz?", "relevant": ["zakon-o-radu-fbih:cl-105"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-otkaz-bez-otkaznog-roka", "question": "Kada poslodavac može dati otkaz odmah, bez otkaznog roka?", "relevant": ["zakon-o-radu-fbih:cl-97"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-upozorenje-prije-otkaza", "question": "Mora li me poslodavac prvo pismeno upozoriti prije otkaza zbog manjeg prekršaja?", "relevant": ["zakon-o-radu-fbih:cl-97"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-otkaz-zbog-bolovanja", "question": "Mogu li dobiti otkaz zato što sam na bolovanju?", "relevant": ["zakon-o-radu-fbih:cl-98"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-radnik-odlazi-odmah", "question": "Mogu li ja dati otkaz odmah ako mi poslodavac ne plaća?", "relevant": ["zakon-o-radu-fbih:cl-99"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-odbrana-prije-otkaza", "question": "Moram li dobiti priliku da se branim prije otkaza?", "relevant": ["zakon-o-radu-fbih:cl-101"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-ko-dokazuje-otkaz", "question": "Ko mora dokazati na sudu da je otkaz bio opravdan?", "relevant": ["zakon-o-radu-fbih:cl-102"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-otkaz-pisano-obrazlozen", "question": "Da li otkaz mora biti u pisanoj formi i obrazložen?", "relevant": ["zakon-o-radu-fbih:cl-104"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-otpremnina", "question": "Koliku otpremninu dobijam ako me otpuste nakon deset godina rada?", "relevant": ["zakon-o-radu-fbih:cl-111"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-sindikalni-povjerenik", "question": "Može li se otpustiti sindikalni povjerenik?", "relevant": ["zakon-o-radu-fbih:cl-103"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-premjestaj-bez-pristanka", "question": "Može li me poslodavac privremeno prebaciti na drugo radno mjesto bez mog pristanka?", "relevant": ["zakon-o-radu-fbih:cl-108"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-zahtjev-za-zastitu-prava", "question": "U kojem roku moram tražiti od poslodavca zaštitu prava prije tužbe?", "relevant": ["zakon-o-radu-fbih:cl-114"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-rok-za-tuzbu", "question": "Koliko imam vremena da podnesem tužbu sudu protiv poslodavca?", "relevant": ["zakon-o-radu-fbih:cl-114"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-zastara-plate", "question": "Kada zastarijeva neisplaćena plata?", "relevant": ["zakon-o-radu-fbih:cl-115"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-mobing", "question": "Šta se smatra mobingom na poslu?", "relevant": ["zakon-o-radu-fbih:cl-9"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-pravilnik-o-radu", "question": "Koja firma mora imati pravilnik o radu?", "relevant": ["zakon-o-radu-fbih:cl-118"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-vijece-zaposlenika", "question": "Koliko radnika treba da bi se formiralo vijeće zaposlenika?", "relevant": ["zakon-o-radu-fbih:cl-119"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-strajk", "question": "Kada sindikat smije početi štrajk?", "relevant": ["zakon-o-radu-fbih:cl-156"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-povremeni-poslovi", "question": "Koliko dana godišnje se smije raditi na ugovor o privremenim i povremenim poslovima?", "relevant": ["zakon-o-radu-fbih:cl-166"], "place": "FBIH", "tags": ["rad", "keyword"]}
+{"id": "rad-kazna-za-kasnjenje-plate", "question": "Kolika je kazna za poslodavca koji kasni sa platom?", "relevant": ["zakon-o-radu-fbih:cl-172"], "place": "FBIH", "tags": ["rad", "paraphrase"]}
+{"id": "rad-cirilica-godisnji", "question": "Колико дана годишњег одмора ми припада?", "relevant": ["zakon-o-radu-fbih:cl-47"], "place": "FBIH", "tags": ["rad", "cyrillic"]}
+{"id": "rad-cirilica-otkazni-rok", "question": "Колики је отказни рок?", "relevant": ["zakon-o-radu-fbih:cl-105"], "place": "FBIH", "tags": ["rad", "cyrillic"]}
+{"id": "rad-bez-kvacica-prekovremeni", "question": "koliko prekovremenih sati smijem raditi sedmicno", "relevant": ["zakon-o-radu-fbih:cl-38"], "place": "FBIH", "tags": ["rad", "no-diacritics"]}
+{"id": "rad-bez-kvacica-porodjajno", "question": "koliko traje porodjajno odsustvo", "relevant": ["zakon-o-radu-fbih:cl-62"], "place": "FBIH", "tags": ["rad", "no-diacritics"]}
 {"id": "zup-rok-za-zalbu", "question": "U kojem roku se podnosi žalba na rješenje?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-218"], "tags": ["zup", "keyword"]}
 {"id": "zup-pravo-na-zalbu", "question": "Imam li pravo žalbe na prvostepeno rješenje?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-213", "zakon-o-upravnom-postupku-bih:cl-15"], "tags": ["zup", "keyword"]}
 {"id": "zup-zalba-na-drugostepeno", "question": "Mogu li se žaliti na rješenje drugostepenog organa?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-15"], "tags": ["zup", "keyword"]}
@@ -126,3 +134,93 @@
 {"id": "zup-cirilica-punomocnik", "question": "Ко може бити пуномоћник?", "relevant": ["zakon-o-upravnom-postupku-bih:cl-50"], "tags": ["zup", "cyrillic"]}
 {"id": "zup-bez-kvacica-povrat", "question": "povrat u predjasnje stanje rok", "relevant": ["zakon-o-upravnom-postupku-bih:cl-96"], "tags": ["zup", "no-diacritics"]}
 {"id": "zup-bez-kvacica-zalba", "question": "rok za zalbu na rjesenje", "relevant": ["zakon-o-upravnom-postupku-bih:cl-218"], "tags": ["zup", "no-diacritics"]}
+
+{"id": "rad-rs-godisnji", "question": "Koliko najmanje dana godišnjeg odmora ima radnik?", "relevant": ["zakon-o-radu-rs:cl-80"], "place": "RS", "tags": ["rad-rs", "keyword"]}
+{"id": "rad-rs-probni", "question": "Koliko dugo može trajati probni rad?", "relevant": ["zakon-o-radu-rs:cl-37"], "place": "RS", "tags": ["rad-rs", "keyword"]}
+{"id": "rad-rs-odredjeno", "question": "Koliko dugo mogu raditi na određeno vrijeme?", "relevant": ["zakon-o-radu-rs:cl-39"], "place": "RS", "tags": ["rad-rs", "keyword"]}
+{"id": "rad-rs-prekovremeni", "question": "Koliko sati prekovremeno smije raditi radnik u godini?", "relevant": ["zakon-o-radu-rs:cl-61"], "place": "RS", "tags": ["rad-rs", "keyword"]}
+{"id": "rad-rs-otkazni-rok", "question": "Koliki je otkazni rok ako ja dajem otkaz?", "relevant": ["zakon-o-radu-rs:cl-192"], "place": "RS", "tags": ["rad-rs", "keyword"]}
+{"id": "rad-rs-otpremnina", "question": "Kolika je otpremnina kad me firma otpusti?", "relevant": ["zakon-o-radu-rs:cl-194"], "place": "RS", "tags": ["rad-rs", "paraphrase"]}
+{"id": "rad-rs-porodiljsko", "question": "Koliko traje porodiljsko odsustvo?", "relevant": ["zakon-o-radu-rs:cl-107"], "place": "RS", "tags": ["rad-rs", "keyword"]}
+{"id": "rad-rs-otkaz-trudnici", "question": "Smije li mi šef dati otkaz dok sam trudna?", "relevant": ["zakon-o-radu-rs:cl-105"], "place": "RS", "tags": ["rad-rs", "paraphrase"]}
+{"id": "rad-rs-pripravnik", "question": "Koliko traje pripravnički staž sa fakultetom?", "relevant": ["zakon-o-radu-rs:cl-49"], "place": "RS", "tags": ["rad-rs", "paraphrase"]}
+{"id": "rad-rs-najniza-plata", "question": "Ko određuje najnižu platu?", "relevant": ["zakon-o-radu-rs:cl-127"], "place": "RS", "tags": ["rad-rs", "keyword"]}
+{"id": "rad-rs-pauza", "question": "Na koliku pauzu imam pravo u osam sati rada?", "relevant": ["zakon-o-radu-rs:cl-75"], "place": "RS", "tags": ["rad-rs", "paraphrase"]}
+{"id": "rad-rs-nocni-trudnice", "question": "Da li trudnica može raditi noću?", "relevant": ["zakon-o-radu-rs:cl-73"], "place": "RS", "tags": ["rad-rs", "paraphrase"]}
+{"id": "rad-rs-sef-maltretira", "question": "Da li je zabranjeno da me kolege i šef stalno ponižavaju na poslu?", "relevant": ["zakon-o-radu-rs:cl-24"], "place": "RS", "tags": ["rad-rs", "paraphrase"]}
+{"id": "rad-rs-smrt-u-porodici", "question": "Imam li pravo na slobodne dane kad mi umre član porodice?", "relevant": ["zakon-o-radu-rs:cl-89"], "place": "RS", "tags": ["rad-rs", "paraphrase"]}
+{"id": "rad-rs-penzija", "question": "Sa koliko godina prestaje radni odnos zbog godina života?", "relevant": ["zakon-o-radu-rs:cl-175"], "place": "RS", "tags": ["rad-rs", "keyword"]}
+{"id": "rad-rs-cirilica-odmor", "question": "Колико траје дневни одмор између два радна дана?", "relevant": ["zakon-o-radu-rs:cl-77"], "place": "RS", "tags": ["rad-rs", "cyrillic"]}
+{"id": "rad-rs-raspored", "question": "Koliko dana ranije poslodavac mora javiti promjenu rasporeda?", "relevant": ["zakon-o-radu-rs:cl-68"], "place": "RS", "tags": ["rad-rs", "keyword"]}
+{"id": "rad-rs-bez-dijakritika", "question": "Da li maloljetnik smije raditi nocu?", "relevant": ["zakon-o-radu-rs:cl-72"], "place": "RS", "tags": ["rad-rs", "no-diacritics"]}
+{"id": "porodica-razvod", "question": "Kako se pokreće razvod braka?", "relevant": ["porodicni-zakon-fbih:cl-42", "porodicni-zakon-fbih:cl-287"], "place": "FBIH", "tags": ["porodica", "keyword"]}
+{"id": "porodica-sporazumni-razvod", "question": "Kada sud dozvoljava sporazumni razvod?", "relevant": ["porodicni-zakon-fbih:cl-44"], "place": "FBIH", "tags": ["porodica", "keyword"]}
+{"id": "porodica-posredovanje", "question": "Moramo li prije razvoda na mirenje ako imamo djecu?", "relevant": ["porodicni-zakon-fbih:cl-45"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-maloljetni-brak", "question": "Sa koliko godina se može sklopiti brak?", "relevant": ["porodicni-zakon-fbih:cl-15"], "place": "FBIH", "tags": ["porodica", "keyword"]}
+{"id": "porodica-prezime", "question": "Kako se bira prezime poslije vjenčanja?", "relevant": ["porodicni-zakon-fbih:cl-31"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-prezime-razvod", "question": "Mogu li zadržati muževo prezime nakon razvoda?", "relevant": ["porodicni-zakon-fbih:cl-33"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-vanbracna", "question": "Koliko dugo moramo živjeti zajedno da se to računa kao vanbračna zajednica?", "relevant": ["porodicni-zakon-fbih:cl-3"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-alimentacija", "question": "Na osnovu čega sud određuje koliko treba plaćati za izdržavanje?", "relevant": ["porodicni-zakon-fbih:cl-235", "porodicni-zakon-fbih:cl-236"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-student", "question": "Do koje godine roditelji moraju izdržavati dijete koje studira?", "relevant": ["porodicni-zakon-fbih:cl-216"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-starateljstvo", "question": "Ko odlučuje kod kojeg roditelja će živjeti dijete nakon razvoda?", "relevant": ["porodicni-zakon-fbih:cl-142"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-nena-djed", "question": "Mogu li djed i nena tražiti da viđaju unuče?", "relevant": ["porodicni-zakon-fbih:cl-148"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-imovina-u-braku", "question": "Čija je imovina koju smo stekli u braku?", "relevant": ["porodicni-zakon-fbih:cl-251", "porodicni-zakon-fbih:cl-252"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-izdrzavanje-supruge", "question": "Može li žena bez posla tražiti izdržavanje od muža?", "relevant": ["porodicni-zakon-fbih:cl-224"], "place": "FBIH", "tags": ["porodica", "paraphrase"]}
+{"id": "porodica-usvojenje-godine", "question": "Koliko godina mora imati osoba koja usvaja dijete?", "relevant": ["porodicni-zakon-fbih:cl-96"], "place": "FBIH", "tags": ["porodica", "keyword"]}
+{"id": "porodica-punoljetstvo", "question": "Kada osoba postaje punoljetna?", "relevant": ["porodicni-zakon-fbih:cl-157"], "place": "FBIH", "tags": ["porodica", "keyword"]}
+{"id": "porodica-cirilica-kontakt", "question": "Како се одређује виђање дјетета са родитељем с којим не живи?", "relevant": ["porodicni-zakon-fbih:cl-145"], "place": "FBIH", "tags": ["porodica", "cyrillic"]}
+{"id": "porodica-bez-dijakritika", "question": "moze li se brak sklopiti sa usvojenikom", "relevant": ["porodicni-zakon-fbih:cl-13"], "place": "FBIH", "tags": ["porodica", "no-diacritics"]}
+{"id": "nasljedstvo-rucni-testament", "question": "Može li se testament napisati rukom bez svjedoka?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-66"], "place": "FBIH", "tags": ["nasljedstvo", "paraphrase"]}
+{"id": "nasljedstvo-usmeni-testament", "question": "Kada vrijedi usmeni testament?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-77"], "place": "FBIH", "tags": ["nasljedstvo", "keyword"]}
+{"id": "nasljedstvo-testament-godine", "question": "Sa koliko godina se može napisati testament?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-62"], "place": "FBIH", "tags": ["nasljedstvo", "keyword"]}
+{"id": "nasljedstvo-nuzni-dio", "question": "Ko ima pravo na nužni dio u nasljedstvu?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-28"], "place": "FBIH", "tags": ["nasljedstvo", "keyword"]}
+{"id": "nasljedstvo-koliko-nuzni", "question": "Koliki je nužni dio?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-29"], "place": "FBIH", "tags": ["nasljedstvo", "keyword"]}
+{"id": "nasljedstvo-djeca-supruga", "question": "Ko prvi nasljeđuje, djeca ili supruga?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-10"], "place": "FBIH", "tags": ["nasljedstvo", "paraphrase"]}
+{"id": "nasljedstvo-unuci", "question": "Da li unuci nasljeđuju ako im je otac umro prije djeda?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-11"], "place": "FBIH", "tags": ["nasljedstvo", "paraphrase"]}
+{"id": "nasljedstvo-vanbracni", "question": "Može li me naslijediti vanbračni partner?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-9"], "place": "FBIH", "tags": ["nasljedstvo", "paraphrase"]}
+{"id": "nasljedstvo-odricanje", "question": "Kako se odričem nasljedstva?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-163"], "place": "FBIH", "tags": ["nasljedstvo", "paraphrase"]}
+{"id": "nasljedstvo-dugovi", "question": "Moram li plaćati dugove umrlog oca?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-172"], "place": "FBIH", "tags": ["nasljedstvo", "paraphrase"]}
+{"id": "nasljedstvo-nedostojan", "question": "Ko ne može naslijediti jer je nedostojan?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-158"], "place": "FBIH", "tags": ["nasljedstvo", "keyword"]}
+{"id": "nasljedstvo-dozivotno", "question": "Mora li ugovor o doživotnom izdržavanju ići kod notara?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-147"], "place": "FBIH", "tags": ["nasljedstvo", "keyword"]}
+{"id": "nasljedstvo-razvedeni", "question": "Da li bivša žena nasljeđuje bivšeg muža?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-25"], "place": "FBIH", "tags": ["nasljedstvo", "paraphrase"]}
+{"id": "nasljedstvo-opoziv", "question": "Kako se povlači napisan testament?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-120"], "place": "FBIH", "tags": ["nasljedstvo", "paraphrase"]}
+{"id": "nasljedstvo-dioba", "question": "Može li svaki nasljednik tražiti da se imovina podijeli?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-174"], "place": "FBIH", "tags": ["nasljedstvo", "paraphrase"]}
+{"id": "nasljedstvo-cirilica", "question": "Ко наслјеђује ако родитељ умрлог није оставио потомке?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-14"], "place": "FBIH", "tags": ["nasljedstvo", "cyrillic"]}
+{"id": "nasljedstvo-smrtovnica", "question": "Ko sastavlja smrtovnicu i u kom roku?", "relevant": ["zakon-o-nasljedivanju-fbih:cl-216"], "place": "FBIH", "tags": ["nasljedstvo", "keyword"]}
+{"id": "saobracaj-brzina-naselje", "question": "Koja je najveća dozvoljena brzina vožnje u naselju?", "relevant": ["zakon-o-saobracaju-bih:cl-44"], "tags": ["saobracaj", "keyword"]}
+{"id": "saobracaj-alkohol", "question": "Koliko alkohola u krvi smije imati vozač?", "relevant": ["zakon-o-saobracaju-bih:cl-174"], "tags": ["saobracaj", "keyword"]}
+{"id": "saobracaj-pojas", "question": "Da li se svi u autu moraju vezati?", "relevant": ["zakon-o-saobracaju-bih:cl-34"], "tags": ["saobracaj", "paraphrase"]}
+{"id": "saobracaj-dijete-naprijed", "question": "Sa koliko godina dijete smije sjediti na prednjem sjedištu?", "relevant": ["zakon-o-saobracaju-bih:cl-34"], "tags": ["saobracaj", "paraphrase"]}
+{"id": "saobracaj-telefon", "question": "Smijem li telefonirati dok vozim?", "relevant": ["zakon-o-saobracaju-bih:cl-33"], "tags": ["saobracaj", "paraphrase"]}
+{"id": "saobracaj-kazna-telefon", "question": "Kolika je kazna za korištenje mobitela u vožnji?", "relevant": ["zakon-o-saobracaju-bih:cl-235a"], "tags": ["saobracaj", "paraphrase"]}
+{"id": "saobracaj-trajanje-dozvole", "question": "Na koliko godina se izdaje vozačka dozvola?", "relevant": ["zakon-o-saobracaju-bih:cl-186"], "tags": ["saobracaj", "keyword"]}
+{"id": "saobracaj-crveno", "question": "Šta znači žuto svjetlo na semaforu?", "relevant": ["zakon-o-saobracaju-bih:cl-51"], "tags": ["saobracaj", "paraphrase"]}
+{"id": "saobracaj-kaciga", "question": "Mora li se na motoru nositi kaciga?", "relevant": ["zakon-o-saobracaju-bih:cl-102"], "tags": ["saobracaj", "paraphrase"]}
+{"id": "saobracaj-pjesacki", "question": "Kako vozač mora prilaziti pješačkom prelazu?", "relevant": ["zakon-o-saobracaju-bih:cl-28"], "tags": ["saobracaj", "keyword"]}
+{"id": "saobracaj-tunel", "question": "Koja svjetla moraju biti upaljena u tunelu?", "relevant": ["zakon-o-saobracaju-bih:cl-124"], "tags": ["saobracaj", "keyword"]}
+{"id": "saobracaj-magla", "question": "Koja svjetla se pale po magli?", "relevant": ["zakon-o-saobracaju-bih:cl-95"], "tags": ["saobracaj", "keyword"]}
+{"id": "saobracaj-obijesna", "question": "Šta je obijesna vožnja?", "relevant": ["zakon-o-saobracaju-bih:cl-42a"], "tags": ["saobracaj", "keyword"]}
+{"id": "saobracaj-dokumenti-u-vozilu", "question": "Koje papire moram imati kod sebe dok vozim auto?", "relevant": ["zakon-o-saobracaju-bih:cl-211"], "tags": ["saobracaj", "paraphrase"]}
+{"id": "saobracaj-parking", "question": "Gdje je zabranjeno parkirati?", "relevant": ["zakon-o-saobracaju-bih:cl-73", "zakon-o-saobracaju-bih:cl-74"], "tags": ["saobracaj", "keyword"]}
+{"id": "saobracaj-tehnicki", "question": "Može li se registrovati auto koji nije prošao tehnički?", "relevant": ["zakon-o-saobracaju-bih:cl-208"], "tags": ["saobracaj", "paraphrase"]}
+{"id": "saobracaj-cirilica-pjesak", "question": "Како пјешак мора прелазити преко коловоза?", "relevant": ["zakon-o-saobracaju-bih:cl-108"], "tags": ["saobracaj", "cyrillic"]}
+{"id": "saobracaj-bez-dijakritika", "question": "smije li pjesak koristiti mobitel dok prelazi cestu", "relevant": ["zakon-o-saobracaju-bih:cl-108"], "tags": ["saobracaj", "no-diacritics"]}
+{"id": "potrosaci-povrat-robe", "question": "Koliko dana imam da vratim neispravan proizvod u prodavnicu?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-18"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-pokvaren-proizvod", "question": "Šta trgovac mora uraditi ako kupim pokvaren proizvod?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-18"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-odgovor-na-reklamaciju", "question": "Koliko trgovac ima vremena da odgovori na moju reklamaciju?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-20"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-odustanak-internet", "question": "Koliko dana imam da odustanem od kupovine preko interneta?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-47"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-vracanje-bez-razloga", "question": "Mogu li vratiti stvar kupljenu preko interneta bez objašnjenja?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-47"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-prodaja-na-vratima", "question": "Mogu li raskinuti ugovor koji sam potpisao kad mi je trgovac došao na vrata?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-40", "zakon-o-zastiti-potrosaca-bih:cl-41"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-istaknuta-cijena", "question": "Mora li prodajna cijena biti vidljivo istaknuta u KM?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-11"], "tags": ["potrosaci", "keyword"]}
+{"id": "potrosaci-snizenje", "question": "Kako mora biti označen proizvod na sniženju?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-8"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-servis-izgubio", "question": "Šta ako servis izgubi telefon koji sam dao na popravku?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-21"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-odbijanje-prodaje", "question": "Smije li trgovac odbiti da mi proda proizvod koji je izložen?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-7"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-otkaz-putovanja", "question": "Šta ako turistička agencija otkaže putovanje prije polaska?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-86"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-prenos-aranzmana", "question": "Mogu li svoj aranžman za putovanje prenijeti na drugu osobu?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-84"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-valutna-klauzula", "question": "Smije li ugovor o kreditu imati valutnu klauzulu u švicarskim francima?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-52a"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-nepravedne-odredbe", "question": "Da li su nepravedne ugovorne odredbe trgovca ništavne?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-94"], "tags": ["potrosaci", "keyword"]}
+{"id": "potrosaci-placanje-posta", "question": "Kada se smatra da sam platio račun ako plaćam u pošti?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-12"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-dostava-pred-vrata", "question": "Smije li dostavljač samo ostaviti paket ispred vrata stana?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-13"], "tags": ["potrosaci", "paraphrase"]}
+{"id": "potrosaci-ko-stiti-potrosace", "question": "Ko je odgovoran za zaštitu potrošača u Bosni i Hercegovini?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-98"], "tags": ["potrosaci", "keyword"]}
+{"id": "potrosaci-cirilica", "question": "Колико дана имам да пријавим видљив недостатак на производу?", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-18"], "tags": ["potrosaci", "cyrillic"]}
+{"id": "potrosaci-bez-dijakritika", "question": "da li trgovac mora platiti kamatu ako sam platio avans", "relevant": ["zakon-o-zastiti-potrosaca-bih:cl-37"], "tags": ["potrosaci", "no-diacritics"]}

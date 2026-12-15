@@ -265,19 +265,36 @@ async def test_failed_replacement_keeps_the_stored_version(engine: AsyncEngine) 
     assert await table_counts(engine) == expected_counts(parse_with(LATIN))
 
 
-async def test_one_law_cannot_hold_one_article_label_twice(engine: AsyncEngine) -> None:
+async def test_one_law_cannot_hold_one_occurrence_of_an_article_twice(engine: AsyncEngine) -> None:
     await store_law(engine, parse_with(LATIN))
     duplicate = """
-        INSERT INTO articles (id, law_id, position, number, suffix, label, text,
+        INSERT INTO articles (id, law_id, position, number, suffix, occurrence, label, text,
                               start_offset, end_offset)
-        SELECT id || '-copy', law_id, position + 1000, number, suffix, label, text,
+        SELECT id || '-copy', law_id, position + 1000, number, suffix, occurrence, label, text,
                start_offset, end_offset
         FROM articles WHERE suffix IS NULL ORDER BY position LIMIT 1
     """
 
-    with pytest.raises(IntegrityError, match="uq_articles_law_id_number_suffix"):
+    with pytest.raises(IntegrityError, match="uq_articles_law_id_number_suffix_occurrence"):
         async with engine.begin() as connection:
             await connection.execute(text(duplicate))
+
+
+async def test_an_accepted_repeated_article_is_stored_with_its_occurrence(
+    engine: AsyncEngine,
+) -> None:
+    repeated = parse_with(DUPLICATE_ARTICLE_LAW)
+
+    with pytest.raises(LawNotStorableError, match="DUPLICATE_ARTICLE"):
+        await store_law(engine, repeated)
+    await store_law(engine, repeated, frozenset({"1"}))
+
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text("SELECT id, number, occurrence FROM articles ORDER BY position")
+        )
+        stored = [tuple(row) for row in rows]
+    assert stored == [("fiktivni-zakon:cl-1", 1, 1), ("fiktivni-zakon:cl-1-dup-2", 1, 2)]
 
 
 CATALOG_QUERIES = {
@@ -359,7 +376,8 @@ def test_load_command_stores_a_law_file(
     monkeypatch.setenv("LEXBH_DATABASE_URL", migrated_database_url)
     args = [str(LATIN_FIXTURE), "--law-id", "fiktivni-zakon", "--title", METADATA.title]
     args += ["--jurisdiction", "BIH", "--gazette-citation", "Fiktivni glasnik 1/26"]
-    args += ["--published-on", "2026-01-15"]
+    args += ["--published-on", "2026-01-15", "--official"]
+    args += ["--source-url", "https://primjer.test/zakon.pdf"]
 
     assert main(args) == 0
     assert main(args) == 0
@@ -370,10 +388,14 @@ def test_load_command_stores_a_law_file(
         "unchanged fiktivni-zakon",
     ]
     stored = asyncio.run(
-        _fetch_one(migrated_database_url, "SELECT gazette_citation, published_on FROM laws")
+        _fetch_one(
+            migrated_database_url,
+            "SELECT gazette_citation, published_on, source_url, official FROM laws",
+        )
     )
     assert stored[0] == "Fiktivni glasnik 1/26"
     assert stored[1].isoformat() == "2026-01-15"
+    assert stored[2:] == ("https://primjer.test/zakon.pdf", True)
 
 
 async def _fetch_one(database_url: str, statement: str) -> tuple[Any, ...]:

@@ -23,7 +23,13 @@ from lexbh.cli_support import (
     write,
 )
 from lexbh.ingestion.models import Jurisdiction, ParseResult
-from lexbh.ingestion.source import DEFAULT_ENCODING, LawSourceError, build_metadata, read_law
+from lexbh.ingestion.source import (
+    DEFAULT_ENCODING,
+    LawSourceError,
+    build_metadata,
+    glyph_replacement,
+    read_law,
+)
 from lexbh.storage import (
     LawNotStorableError,
     StorageIntegrityError,
@@ -74,6 +80,33 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--gazette-citation", help="official gazette citation of the text")
     parser.add_argument("--published-on", type=_iso_date, help="publication date, YYYY-MM-DD")
     parser.add_argument("--effective-from", type=_iso_date, help="effective date, YYYY-MM-DD")
+    parser.add_argument("--source-url", help="web address the file was downloaded from")
+    parser.add_argument(
+        "--official",
+        action="store_true",
+        help="the text comes from an official gazette; otherwise it is shown as unofficial",
+    )
+    parser.add_argument(
+        "--accept-repeated-article",
+        action="append",
+        default=[],
+        metavar="NUMBER",
+        help=(
+            "article number that the law itself prints more than once, such as 178 or 271a; "
+            "repeatable. Check the source first"
+        ),
+    )
+    parser.add_argument(
+        "--replace-glyph",
+        action="append",
+        default=[],
+        type=glyph_replacement,
+        metavar="PAGE=TEXT",
+        help=(
+            "text of a glyph that a PDF page does not map to a character, read from the print; "
+            "repeatable, in reading order for one page"
+        ),
+    )
     parser.add_argument(
         "--encoding",
         help=f"Python codec name for text files (default: {DEFAULT_ENCODING}); not for PDFs",
@@ -92,9 +125,11 @@ def _summary(result: ParseResult) -> str:
     )
 
 
-async def _store(engine: AsyncEngine, result: ParseResult) -> StoreOutcome:
+async def _store(
+    engine: AsyncEngine, result: ParseResult, accepted: frozenset[str]
+) -> StoreOutcome:
     try:
-        return await store_law(engine, result)
+        return await store_law(engine, result, accepted)
     finally:
         await engine.dispose()
 
@@ -108,13 +143,16 @@ def _load(args: argparse.Namespace) -> int:
             gazette_citation=args.gazette_citation,
             published_on=args.published_on,
             effective_from=args.effective_from,
+            source_url=args.source_url,
+            official=args.official,
         )
-        source = read_law(args.path, metadata, args.encoding)
+        source = read_law(args.path, metadata, args.encoding, args.replace_glyph)
     except LawSourceError as error:
         raise _LoadError(str(error)) from error
 
     result = source.result
-    problems = storage_problems(result)
+    accepted = frozenset(args.accept_repeated_article)
+    problems = storage_problems(result, accepted)
     if source.needs_review:
         problems.append("PDF pages need review; run python -m lexbh.ingestion.cli for details")
     if problems:
@@ -126,7 +164,7 @@ def _load(args: argparse.Namespace) -> int:
     except DatabaseUrlError as error:
         raise _LoadError(str(error)) from None
     try:
-        outcome = asyncio.run(_store(engine, result))
+        outcome = asyncio.run(_store(engine, result, accepted))
     except LawNotStorableError as error:
         write(sys.stderr, f"refused {error}\n")
         return _EXIT_REFUSED

@@ -268,7 +268,7 @@ async def test_evaluation_retrievers_rank_articles_of_their_search(indexed: Asyn
         semantic = await search_semantic(connection, query(question), FAKE_MODEL, limit=100)
         hybrid = await search_hybrid(connection, question, query(question), FAKE_MODEL, limit=100)
         ranked = {
-            name: await build_retriever(name, embedder)(connection, question)
+            name: await build_retriever(name, embedder)(connection, question, None)
             for name in ("semantic", "hybrid")
         }
 

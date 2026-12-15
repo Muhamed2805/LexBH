@@ -9,7 +9,7 @@ import pytest
 
 from lexbh.ingestion.cli import main
 from tests.unit.ingestion.helpers import CYRILLIC_FIXTURE, LATIN_FIXTURE
-from tests.unit.ingestion.pdf_builder import Item, Rule, Text, build_pdf
+from tests.unit.ingestion.pdf_builder import UNMAPPED_GLYPH, Item, Rule, Text, build_pdf
 
 METADATA_ARGS = ["--law-id", "fiktivni-zakon", "--title", "Fiktivni zakon", "--jurisdiction", "BIH"]
 FICTIONAL_LAW = "Član 1.\nIzmišljeni tekst o zvonima.\n\nČlan 2.\nŠesto izmišljeno zvono.\n"
@@ -454,6 +454,8 @@ def test_pdf_report_exits_clean(
         "page numbers removed: 2",
         "empty pages: none",
         "unmatched page number candidates: none",
+        "running lines removed: none",
+        "glyphs replaced: none",
         "footnotes removed: 0",
         "footnote pages: none",
     ]
@@ -466,7 +468,7 @@ def test_pdf_section_follows_the_file_section(
     run(write_pdf(tmp_path, fictional_pdf_pages()))
     lines = capsys.readouterr().out.splitlines()
 
-    assert lines.index("PDF extraction") == lines.index("Articles") - 8
+    assert lines.index("PDF extraction") == lines.index("Articles") - 10
     assert lines.index("File") < lines.index("PDF extraction")
 
 
@@ -514,6 +516,33 @@ def test_pdf_footnotes_are_reported_without_findings(
     assert "footnotes removed: 1" in rows
     assert "footnote pages: 1" in rows
     assert "napomena" not in report
+
+
+def test_replaced_glyphs_are_reported(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    first, second = fictional_pdf_pages()
+    first[2] = Text(50, 726, f"Izmišljena odredba o zv{UNMAPPED_GLYPH}nima.")
+
+    assert run(write_pdf(tmp_path, [first, second]), "--replace-glyph", "1=o") == 0
+
+    report = capsys.readouterr().out
+    [row] = [row for row in section(report, "PDF extraction") if row.startswith("glyphs")]
+    assert row.startswith("glyphs replaced: page 1 '(cid:")
+    assert row.endswith("as 'o' in 'Izmišljena odredba o zvonima.'")
+
+
+@pytest.mark.parametrize("value", ["1", "x=o", "0=o", "1=", "1=a b"])
+def test_malformed_glyph_replacement_exits_2(
+    value: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(write_pdf(tmp_path, fictional_pdf_pages()), "--replace-glyph", value) == 2
+
+    assert "PAGE=TEXT" in assert_single_line_failure(capsys)
+
+
+def test_glyph_replacement_with_a_text_file_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    assert run(LATIN_FIXTURE, "--replace-glyph", "1=o") == 2
+
+    assert "--replace-glyph" in assert_single_line_failure(capsys)
 
 
 def test_invalid_pdf_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

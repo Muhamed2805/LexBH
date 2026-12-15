@@ -42,13 +42,29 @@ def test_the_repository_datasets_share_no_id_or_question() -> None:
     unanswerable = load_unanswerable(REPOSITORY_UNANSWERABLE)
 
     assert not {case.id for case in answerable} & {case.id for case in unanswerable}
-    assert not {case.question for case in answerable} & {case.question for case in unanswerable}
+    asked = {(case.question, case.place) for case in answerable}
+    assert not asked & {(case.question, case.place) for case in unanswerable}
     assert {tag for case in unanswerable for tag in case.tags} == {
         "near-miss",
         "not-legal",
         "other-law",
+        "other-place",
     }
     assert all(len(case.tags) == 1 for case in unanswerable)
+
+
+def test_a_question_for_another_place_is_answered_for_its_own_place() -> None:
+    answerable = load_cases(REPOSITORY_DATASET)
+    other_place = [
+        case for case in load_unanswerable(REPOSITORY_UNANSWERABLE) if "other-place" in case.tags
+    ]
+
+    assert other_place
+    for case in other_place:
+        assert case.place is not None, case.id
+        places = {item.place for item in answerable if item.question == case.question}
+        assert places, case.id
+        assert case.place not in places, case.id
 
 
 @pytest.mark.parametrize(

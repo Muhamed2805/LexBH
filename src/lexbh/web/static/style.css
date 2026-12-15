@@ -34,7 +34,7 @@ main { max-width: 44rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
 h1 { margin: 0; color: var(--accent); }
 label { display: block; font-weight: 600; }
 
-textarea {
+textarea, select {
   width: 100%;
   margin: 0.25rem 0 0.75rem;
   padding: 0.75rem;
@@ -56,6 +56,8 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
+
+.source a { color: var(--accent); }
 
 button:disabled { opacity: 0.6; cursor: wait; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

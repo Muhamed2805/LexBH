@@ -9,11 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from lexbh.embeddings.embedder import Embedder
 from lexbh.evaluation.dataset import EvalCase
 from lexbh.evaluation.metrics import CaseResult, distinct_articles
+from lexbh.ingestion.models import Jurisdiction
 from lexbh.retrieval.lexical import MAX_LIMIT, SearchHit, search_lexical
+from lexbh.retrieval.places import applicable_jurisdictions
 from lexbh.retrieval.semantic import search_hybrid, search_semantic
 
-Retriever = Callable[[AsyncConnection, str], Awaitable[list[str]]]
-"""Return the ids of the articles that answer a question, best first."""
+Retriever = Callable[[AsyncConnection, str, Jurisdiction | None], Awaitable[list[str]]]
+"""Return the ids of the articles that answer a question in a place, best first."""
 
 RETRIEVERS = ("lexical", "semantic", "hybrid")
 EMBEDDING_RETRIEVERS = frozenset({"semantic", "hybrid"})
@@ -23,8 +25,13 @@ def _articles(hits: Sequence[SearchHit]) -> list[str]:
     return distinct_articles(hit.article_id for hit in hits)
 
 
-async def lexical_articles(connection: AsyncConnection, question: str) -> list[str]:
-    return _articles(await search_lexical(connection, question, limit=MAX_LIMIT))
+async def lexical_articles(
+    connection: AsyncConnection, question: str, place: Jurisdiction | None = None
+) -> list[str]:
+    jurisdictions = applicable_jurisdictions(place)
+    return _articles(
+        await search_lexical(connection, question, limit=MAX_LIMIT, jurisdictions=jurisdictions)
+    )
 
 
 def build_retriever(name: str, embedder: Embedder | None = None) -> Retriever:
@@ -41,13 +48,27 @@ def build_retriever(name: str, embedder: Embedder | None = None) -> Retriever:
         (vector,) = await asyncio.to_thread(embedder.embed_queries, [question])
         return vector
 
-    async def semantic(connection: AsyncConnection, question: str) -> list[str]:
+    async def semantic(
+        connection: AsyncConnection, question: str, place: Jurisdiction | None = None
+    ) -> list[str]:
         vector = await embed(question)
-        return _articles(await search_semantic(connection, vector, model, limit=MAX_LIMIT))
+        jurisdictions = applicable_jurisdictions(place)
+        return _articles(
+            await search_semantic(
+                connection, vector, model, limit=MAX_LIMIT, jurisdictions=jurisdictions
+            )
+        )
 
-    async def hybrid(connection: AsyncConnection, question: str) -> list[str]:
+    async def hybrid(
+        connection: AsyncConnection, question: str, place: Jurisdiction | None = None
+    ) -> list[str]:
         vector = await embed(question)
-        return _articles(await search_hybrid(connection, question, vector, model, limit=MAX_LIMIT))
+        jurisdictions = applicable_jurisdictions(place)
+        return _articles(
+            await search_hybrid(
+                connection, question, vector, model, limit=MAX_LIMIT, jurisdictions=jurisdictions
+            )
+        )
 
     return semantic if name == "semantic" else hybrid
 
@@ -66,6 +87,6 @@ async def evaluate(
     connection: AsyncConnection, cases: Sequence[EvalCase], retriever: Retriever
 ) -> list[CaseResult]:
     return [
-        CaseResult(case=case, ranking=tuple(await retriever(connection, case.question)))
+        CaseResult(case=case, ranking=tuple(await retriever(connection, case.question, case.place)))
         for case in cases
     ]

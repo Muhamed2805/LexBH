@@ -7,7 +7,8 @@ like::
     {"id": "probni-rad", "question": "Koliko traje probni rad?",
      "relevant": ["zakon-o-radu-fbih:cl-21"], "tags": ["keyword"]}
 
-``relevant`` lists every article that answers the question. ``tags`` group cases in reports,
+``relevant`` lists every article that answers the question. ``place`` (FBIH, RS, or BD) limits
+the search to the laws that apply there, as on the web page. ``tags`` group cases in reports,
 and ``note`` can say why an article was chosen. A dataset of questions that no stored article
 answers has the same format without ``relevant``.
 """
@@ -26,8 +27,10 @@ from pydantic import (
     ValidationError,
 )
 
+from lexbh.ingestion.models import Jurisdiction
+
 _SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-_ARTICLE_ID = rf"^{_SLUG}:cl-[0-9]+[a-z0-9]*$"
+_ARTICLE_ID = rf"^{_SLUG}:cl-[0-9]+[a-z0-9]*(?:-dup-[0-9]+)?$"
 
 CaseId = Annotated[str, StringConstraints(pattern=rf"^{_SLUG}$")]
 ArticleId = Annotated[str, StringConstraints(pattern=_ARTICLE_ID)]
@@ -53,6 +56,7 @@ class EvalCase(BaseModel):
     id: CaseId
     question: Question
     relevant: Annotated[tuple[ArticleId, ...], Field(min_length=1), AfterValidator(_distinct)]
+    place: Jurisdiction | None = None
     tags: Annotated[tuple[Tag, ...], AfterValidator(_distinct)] = ()
     note: str | None = None
 
@@ -64,6 +68,7 @@ class UnanswerableCase(BaseModel):
 
     id: CaseId
     question: Question
+    place: Jurisdiction | None = None
     tags: Annotated[tuple[Tag, ...], AfterValidator(_distinct)] = ()
     note: str | None = None
 

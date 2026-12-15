@@ -578,11 +578,16 @@ def test_division_sits_between_part_and_chapter() -> None:
     assert [item.label for item in articles[1].structure_path] == ["DIO PRVI", "II"]
 
 
-def test_roman_division_must_follow_a_blank_line() -> None:
-    result = parse("Član 1.\nPrvi tekst.\nII. NADZOR\n\nČlan 2.\nDrugi.")
+def test_roman_division_after_a_sentence_must_stand_above_an_article() -> None:
+    above_article = parse("Član 1.\nPrvi tekst.\nII. NADZOR\nČlan 2.\nDrugi.").law
+    above_text = parse("Član 1.\nPrvi tekst.\nII. NADZOR\nTekst.\nČlan 2.\nDrugi.").law
+    after_open_text = parse("Član 1.\nPrvi tekst\nII. NADZOR\nČlan 2.\nDrugi.").law
 
-    assert result.law.articles[1].structure_path == ()
-    assert "II. NADZOR" in result.law.articles[0].text
+    assert [item.label for item in above_article.articles[1].structure_path] == ["II"]
+    assert above_article.articles[0].text == "Član 1.\nPrvi tekst."
+    for law in (above_text, after_open_text):
+        assert law.articles[1].structure_path == ()
+        assert "II. NADZOR" in law.articles[0].text
 
 
 def test_uppercase_line_before_article_is_an_unnumbered_division() -> None:

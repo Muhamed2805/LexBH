@@ -1,14 +1,16 @@
 """Extract the text layer of a law published as a PDF.
 
 The text is rebuilt from the positions of its lines, top to bottom, so that the reading order
-follows the printed page. Printed page numbers and footnotes are removed, and so are the
-superscript numbers that refer to those footnotes. Nothing else in the text is changed: there is
-no OCR, no hyphenation repair, and no support for multi-column layouts.
+follows the printed page. Printed page numbers, lines repeated at the edge of most pages, and
+footnotes are removed, and so are the superscript numbers that refer to those footnotes. A glyph
+that the PDF does not map to a character is replaced only by text that a person checked against
+the print. Nothing else in the text is changed: there is no OCR, no hyphenation repair, and no
+support for multi-column layouts.
 """
 
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from statistics import median_low
@@ -26,7 +28,14 @@ from pdfminer.layout import (
 )
 from pdfminer.pdfdocument import PDFEncryptionError, PDFPasswordIncorrect
 
-from lexbh.ingestion.models import PdfExtraction, PdfExtractionError, PdfFootnote
+from lexbh.ingestion.models import (
+    GlyphReplacement,
+    PdfExtraction,
+    PdfExtractionError,
+    PdfFootnote,
+    PdfReplacedGlyph,
+    PdfRunningLine,
+)
 
 # A large character margin keeps justified lines whole. A text layout without box flow keeps
 # lines apart, so that this module, not pdfminer, decides the reading order.
@@ -38,11 +47,14 @@ _LAYOUT = LAParams(
 _SAME_BASELINE_TOLERANCE = 2.5
 # A gap between baselines above this many line heights starts a new block.
 _BLANK_LINE_GAP_RATIO = 3.0
-# Page numbers are only looked for in this share of the page height, at the top and the bottom.
-_PAGE_NUMBER_MARGIN = 0.12
+# Page numbers and running lines are only looked for in this share of the page height, at the top
+# and the bottom.
+_EDGE_MARGIN = 0.12
 _PAGE_NUMBER_RE = re.compile(r"[0-9]{1,4}")
 # A non-zero difference between printed and real page numbers needs this many agreeing pages.
 _MIN_PAGES_FOR_OFFSET = 2
+# A running line has the same text on at least this many pages and on most pages of the file.
+_MIN_PAGES_FOR_RUNNING_LINE = 3
 
 # A digit is a superscript when it is smaller than this share of the largest character on its
 # line and its bottom lies above the bottom of the other characters by this share of that size.
@@ -105,18 +117,21 @@ class _Candidate:
     offset: int
 
 
-def extract_pdf_text(path: Path) -> PdfExtraction:
+def extract_pdf_text(path: Path, replacements: Sequence[GlyphReplacement] = ()) -> PdfExtraction:
     """Return the text of a PDF with a text layer.
 
-    Raises PdfExtractionError when the file cannot be read, is not a usable PDF, needs a
-    password, has no text layer, or would produce damaged text.
+    ``replacements`` give the text of unmapped glyphs. Raises PdfExtractionError when the file
+    cannot be read, is not a usable PDF, needs a password, has no text layer, or would produce
+    damaged text, and when a replacement has no unmapped glyph to replace.
     """
     pages = _read_pages(path)
     if not pages:
         raise PdfExtractionError(f"{path} has no pages")
+    pages, replaced = _replace_glyphs(pages, replacements)
     for page in pages:
         _check_damage(page)
 
+    pages, running_lines = _remove_running_lines(pages)
     removed = _choose_page_numbers(pages)
     page_texts: list[str] = []
     empty_pages: list[int] = []
@@ -141,6 +156,8 @@ def extract_pdf_text(path: Path) -> PdfExtraction:
         empty_pages=tuple(empty_pages),
         unmatched_page_number_candidates=removed.unmatched_pages,
         footnotes=tuple(footnotes),
+        running_lines=running_lines,
+        replaced_glyphs=replaced,
     )
 
 
@@ -336,6 +353,49 @@ def _remove_footnotes(
     return body, footnotes
 
 
+def _replace_glyphs(
+    pages: list[_Page], replacements: Sequence[GlyphReplacement]
+) -> tuple[list[_Page], tuple[PdfReplacedGlyph, ...]]:
+    """Put the given text in place of unmapped glyphs, page by page in reading order."""
+    pending: dict[int, list[str]] = {}
+    for item in replacements:
+        pending.setdefault(item.page, []).append(item.text)
+    replaced: list[PdfReplacedGlyph] = []
+    result = []
+    for page in pages:
+        texts = pending.pop(page.number, [])
+        lines = []
+        for line in page.lines:
+            glyphs: list[tuple[str, str]] = []
+            segments = tuple(
+                tuple(_replaced_piece(piece, texts, glyphs) for piece in segment)
+                for segment in line.segments
+            )
+            if glyphs:
+                line = replace(line, segments=segments, text=_render(segments, _NOTHING))
+                replaced.extend(
+                    PdfReplacedGlyph(page=page.number, glyph=glyph, text=text, line=line.text)
+                    for glyph, text in glyphs
+                )
+            lines.append(line)
+        if texts:
+            raise PdfExtractionError(
+                f"page {page.number} has {len(texts)} replacement(s) more than unmapped glyphs"
+            )
+        result.append(replace(page, lines=tuple(lines)))
+    if pending:
+        raise PdfExtractionError(f"the PDF has no page {min(pending)} to replace a glyph on")
+    return result, tuple(replaced)
+
+
+def _replaced_piece(piece: _Piece, texts: list[str], glyphs: list[tuple[str, str]]) -> _Piece:
+    if not texts or not _DAMAGE_RE.fullmatch(piece.text):
+        return piece
+    text = texts.pop(0)
+    glyphs.append((piece.text, text))
+    return replace(piece, text=text)
+
+
 def _check_damage(page: _Page) -> None:
     for line in page.lines:
         match = _DAMAGE_RE.search(line.text)
@@ -352,17 +412,62 @@ class _PageNumberChoice:
     unmatched_pages: tuple[int, ...]
 
 
+def _in_edge_margin(page: _Page, line: _VisualLine) -> bool:
+    position = line.baseline - page.bottom
+    return position <= page.height * _EDGE_MARGIN or position >= page.height * (1 - _EDGE_MARGIN)
+
+
+def _edge_lines(page: _Page) -> list[_VisualLine]:
+    """Return the first and the last line of a page that lie in its margin, past page numbers."""
+    lines = [line for line in page.lines if not _PAGE_NUMBER_RE.fullmatch(line.text)]
+    edges = lines[:1] if len(lines) == 1 else [*lines[:1], *lines[-1:]]
+    return [line for line in edges if _in_edge_margin(page, line)]
+
+
+def _without_trailing_running_text(line: _VisualLine, running: set[str]) -> _VisualLine:
+    """Drop running text that shares its baseline with a line of the law."""
+    body = next(
+        (line.text.removesuffix(f" {text}") for text in running if line.text.endswith(f" {text}")),
+        None,
+    )
+    if body is None:
+        return line
+    segments = line.segments
+    while segments and _render(segments, _NOTHING) != body:
+        segments = (*segments[:-1], segments[-1][:-1]) if segments[-1] else segments[:-1]
+    return replace(line, segments=segments, text=body) if segments else line
+
+
+def _remove_running_lines(
+    pages: list[_Page],
+) -> tuple[list[_Page], tuple[PdfRunningLine, ...]]:
+    """Remove a header or footer, such as the address of the publisher, from every page edge."""
+    counts = Counter(text for page in pages for text in {line.text for line in _edge_lines(page)})
+    running = {
+        text
+        for text, count in counts.items()
+        if count >= _MIN_PAGES_FOR_RUNNING_LINE and count * 2 > len(pages)
+    }
+    cleaned = []
+    for page in pages:
+        dropped = {id(line) for line in _edge_lines(page) if line.text in running}
+        kept = tuple(
+            _without_trailing_running_text(line, running) if _in_edge_margin(page, line) else line
+            for line in page.lines
+            if id(line) not in dropped
+        )
+        cleaned.append(replace(page, lines=kept))
+    found = tuple(PdfRunningLine(text=text, pages=counts[text]) for text in sorted(running))
+    return cleaned, found
+
+
 def _candidates(page: _Page) -> list[_Candidate]:
     if not page.lines:
         return []
     edges = [page.lines[0]] if len(page.lines) == 1 else [page.lines[0], page.lines[-1]]
     found = []
     for line in edges:
-        position = line.baseline - page.bottom
-        in_margin = position <= page.height * _PAGE_NUMBER_MARGIN or position >= page.height * (
-            1 - _PAGE_NUMBER_MARGIN
-        )
-        if in_margin and _PAGE_NUMBER_RE.fullmatch(line.text):
+        if _in_edge_margin(page, line) and _PAGE_NUMBER_RE.fullmatch(line.text):
             found.append(_Candidate(page.number, line, int(line.text) - page.number))
     return found
 

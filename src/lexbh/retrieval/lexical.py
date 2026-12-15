@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from lexbh.ingestion.models import Jurisdiction
+
 # Folded forms. Besides function words, this holds words that appear in nearly every chunk of a
 # law, such as "član" and "zakon", because ranking does not weigh words by their rarity.
 _STOPWORD_TEXT = """
@@ -83,10 +85,12 @@ _SEARCH = text(
     CROSS JOIN (SELECT to_tsquery('simple', :tsquery) AS query) q
     WHERE k.search_vector @@ q.query
       AND (CAST(:law_ids AS text[]) IS NULL OR k.law_id = ANY(CAST(:law_ids AS text[])))
+      AND (CAST(:jurisdictions AS text[]) IS NULL
+           OR l.jurisdiction = ANY(CAST(:jurisdictions AS text[])))
     ORDER BY score DESC, k.law_id, k.position
     LIMIT :limit
     """
-).bindparams(bindparam("law_ids", value=None))
+).bindparams(bindparam("law_ids", value=None), bindparam("jurisdictions", value=None))
 
 
 async def search_lexical(
@@ -95,6 +99,7 @@ async def search_lexical(
     *,
     limit: int = DEFAULT_LIMIT,
     law_ids: Sequence[str] | None = None,
+    jurisdictions: Sequence[Jurisdiction] | None = None,
 ) -> list[SearchHit]:
     """Return the best matching chunks, best first. A question without usable words finds none."""
     if not 1 <= limit <= MAX_LIMIT:
@@ -108,6 +113,9 @@ async def search_lexical(
         {
             "tsquery": " | ".join(terms),
             "law_ids": list(law_ids) if law_ids is not None else None,
+            "jurisdictions": (
+                [item.value for item in jurisdictions] if jurisdictions is not None else None
+            ),
             "limit": limit,
         },
     )

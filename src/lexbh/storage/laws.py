@@ -6,6 +6,7 @@ text before the transaction commits. Storing the same parse result again changes
 
 import hashlib
 import json
+from collections import Counter
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import Any
@@ -14,7 +15,7 @@ from sqlalchemy import Table, bindparam, delete, func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from lexbh.ingestion.chunking import chunk_law
-from lexbh.ingestion.models import DiagnosticSeverity, ParseResult
+from lexbh.ingestion.models import Article, DiagnosticCode, DiagnosticSeverity, ParseResult
 from lexbh.storage.schema import (
     article_paragraphs,
     article_points,
@@ -61,10 +62,26 @@ class LawRows:
     diagnostics: list[Row]
 
 
-def storage_problems(result: ParseResult) -> list[str]:
-    """Describe what keeps a parse result out of the database. An empty list means none."""
+def _number(article: Article) -> str:
+    return f"{article.number}{article.suffix or ''}"
+
+
+def storage_problems(
+    result: ParseResult, accepted_repeats: frozenset[str] = frozenset()
+) -> list[str]:
+    """Describe what keeps a parse result out of the database. An empty list means none.
+
+    ``accepted_repeats`` holds the numbers of articles, such as ``178`` or ``271a``, that someone
+    has checked: the law itself prints them more than once.
+    """
     problems: list[str] = []
+    counts = Counter(_number(article) for article in result.law.articles)
+    repeated = {number for number, count in counts.items() if count > 1}
     errors = [item for item in result.diagnostics if item.severity is DiagnosticSeverity.ERROR]
+    if repeated <= accepted_repeats:
+        errors = [item for item in errors if item.code is not DiagnosticCode.DUPLICATE_ARTICLE]
+    for number in sorted(accepted_repeats - repeated):
+        problems.append(f"article {number} is not repeated")
     if errors:
         codes = sorted({item.code.value for item in errors})
         problems.append(f"{len(errors)} error-severity diagnostics ({', '.join(codes)})")
@@ -103,11 +120,13 @@ def law_rows(result: ParseResult) -> LawRows:
         for position, heading in enumerate(law.structure_headings)
     ]
 
+    occurrences: Counter[str] = Counter()
     article_rows: list[Row] = []
     structure: list[Row] = []
     paragraphs: list[Row] = []
     points: list[Row] = []
     for position, article in enumerate(law.articles):
+        occurrences[_number(article)] += 1
         article_rows.append(
             {
                 "id": article.id,
@@ -115,6 +134,7 @@ def law_rows(result: ParseResult) -> LawRows:
                 "position": position,
                 "number": article.number,
                 "suffix": article.suffix,
+                "occurrence": occurrences[_number(article)],
                 "label": article.label,
                 "title": article.title,
                 "text": article.text,
@@ -188,6 +208,8 @@ def law_rows(result: ParseResult) -> LawRows:
         "gazette_citation": metadata.gazette_citation,
         "published_on": metadata.published_on,
         "effective_from": metadata.effective_from,
+        "source_url": metadata.source_url,
+        "official": metadata.official,
         "source_text": law.source_text,
         "source_sha256": _sha256(law.source_text),
         "preamble": law.preamble,
@@ -210,10 +232,12 @@ def law_rows(result: ParseResult) -> LawRows:
     return rows
 
 
-async def store_law(engine: AsyncEngine, result: ParseResult) -> StoreOutcome:
+async def store_law(
+    engine: AsyncEngine, result: ParseResult, accepted_repeats: frozenset[str] = frozenset()
+) -> StoreOutcome:
     """Store a parse result, replacing any earlier version of the same law."""
     law_id = result.law.metadata.law_id
-    problems = storage_problems(result)
+    problems = storage_problems(result, accepted_repeats)
     if problems:
         raise LawNotStorableError(law_id, problems)
     rows = law_rows(result)
