@@ -4,8 +4,17 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
-from lexbh.ingestion import PdfExtraction, PdfExtractionError, PdfFootnote, extract_pdf_text
+from lexbh.ingestion import (
+    GlyphReplacement,
+    PdfExtraction,
+    PdfExtractionError,
+    PdfFootnote,
+    PdfReplacedGlyph,
+    PdfRunningLine,
+    extract_pdf_text,
+)
 from tests.unit.ingestion.helpers import parse
 from tests.unit.ingestion.pdf_builder import (
     CHARACTER_WIDTH,
@@ -295,6 +304,74 @@ def test_replacement_character_is_rejected_with_its_page(tmp_path: Path) -> None
         extract(tmp_path, pages)
 
 
+# Unmapped glyphs replaced by checked text
+
+
+def fix(page: int, text: str) -> GlyphReplacement:
+    return GlyphReplacement(page=page, text=text)
+
+
+def test_replacements_fill_unmapped_glyphs_in_reading_order(tmp_path: Path) -> None:
+    pages = [
+        body("Izmišljeni tekst."),
+        body(f"Prvo zv{UNMAPPED_GLYPH}no.", f"Drugo {chr(0xFFFD)}vono."),
+    ]
+    path = write_pdf(tmp_path, pages)
+
+    extraction = extract_pdf_text(path, [fix(2, "o"), fix(2, "z")])
+
+    assert extraction.text == "Izmišljeni tekst.\n\nPrvo zvono.\nDrugo zvono.\n"
+    assert [(item.page, item.text, item.line) for item in extraction.replaced_glyphs] == [
+        (2, "o", "Prvo zvono."),
+        (2, "z", "Drugo zvono."),
+    ]
+    assert extraction.replaced_glyphs[0].glyph.startswith("(cid:")
+    assert extraction.replaced_glyphs[1] == PdfReplacedGlyph(
+        page=2, glyph=chr(0xFFFD), text="z", line="Drugo zvono."
+    )
+
+
+def test_a_replacement_applies_only_to_its_own_page(tmp_path: Path) -> None:
+    pages = [body(f"Prvo zv{UNMAPPED_GLYPH}no."), body(f"Drugo zv{UNMAPPED_GLYPH}no.")]
+
+    with pytest.raises(PdfExtractionError, match="page 2 contains an unmapped glyph"):
+        extract_pdf_text(write_pdf(tmp_path, pages), [fix(1, "o")])
+
+
+def test_a_glyph_without_replacement_is_still_rejected(tmp_path: Path) -> None:
+    pages = [body(f"Prvo zv{UNMAPPED_GLYPH}no {UNMAPPED_GLYPH}.")]
+
+    with pytest.raises(PdfExtractionError, match="page 1 contains an unmapped glyph"):
+        extract_pdf_text(write_pdf(tmp_path, pages), [fix(1, "o")])
+
+
+def test_a_replacement_without_a_glyph_is_rejected(tmp_path: Path) -> None:
+    pages = [body(f"Prvo zv{UNMAPPED_GLYPH}no."), body("Drugo zvono.")]
+    path = write_pdf(tmp_path, pages)
+
+    with pytest.raises(PdfExtractionError, match="page 1 has 1 replacement"):
+        extract_pdf_text(path, [fix(1, "o"), fix(1, "a")])
+    with pytest.raises(PdfExtractionError, match="page 2 has 1 replacement"):
+        extract_pdf_text(path, [fix(1, "o"), fix(2, "a")])
+    with pytest.raises(PdfExtractionError, match="no page 3"):
+        extract_pdf_text(path, [fix(1, "o"), fix(3, "a")])
+
+
+def test_a_replacement_that_is_itself_damaged_is_rejected(tmp_path: Path) -> None:
+    pages = [body(f"Prvo zv{UNMAPPED_GLYPH}no.")]
+
+    with pytest.raises(PdfExtractionError, match="page 1 contains an unmapped glyph"):
+        extract_pdf_text(write_pdf(tmp_path, pages), [fix(1, chr(0xFFFD))])
+
+
+@pytest.mark.parametrize(
+    ("page", "text"), [(0, "a"), (1, ""), (1, "a b"), (1, "a\n"), (1, "abcdefghi")]
+)
+def test_a_replacement_needs_a_page_and_short_text(page: int, text: str) -> None:
+    with pytest.raises(ValidationError):
+        GlyphReplacement(page=page, text=text)
+
+
 # Whole documents
 
 
@@ -481,3 +558,80 @@ def test_page_number_below_a_footnote_is_still_a_page_number(tmp_path: Path) -> 
     ]
     assert result.text.count(TITLE) == 2
     assert "napomena" not in result.text
+
+
+# Running lines
+
+
+ADDRESS = "https://izmisljeni-izdavac.test"
+
+
+def test_a_line_at_the_edge_of_most_pages_is_removed_and_reported(tmp_path: Path) -> None:
+    pages = [[*body(f"Tekst stranice {page}."), Text(50, BOTTOM, ADDRESS)] for page in (1, 2, 3)]
+
+    result = extract(tmp_path, pages)
+
+    assert result.text == "Tekst stranice 1.\n\nTekst stranice 2.\n\nTekst stranice 3.\n"
+    assert result.running_lines == (PdfRunningLine(text=ADDRESS, pages=3),)
+
+
+def test_a_header_is_removed(tmp_path: Path) -> None:
+    pages = [[Text(50, TOP, ADDRESS), *body(f"Tekst stranice {page}.")] for page in (1, 2, 3)]
+
+    assert ADDRESS not in extract(tmp_path, pages).text
+
+
+def test_a_running_line_may_stand_above_or_below_a_page_number(tmp_path: Path) -> None:
+    pages = [
+        [*body("Tekst."), Text(50, BOTTOM + 14, ADDRESS), Text(300, BOTTOM, str(page))]
+        for page in (1, 2, 3)
+    ]
+
+    result = extract(tmp_path, pages)
+
+    assert result.text == "Tekst.\n\nTekst.\n\nTekst.\n"
+    assert result.removed_page_numbers == 3
+
+
+@pytest.mark.parametrize(
+    ("with_line", "without_line"),
+    [(2, 0), (3, 3)],
+    ids=["fewer than three pages", "not more than half of the pages"],
+)
+def test_a_line_on_too_few_pages_stays(with_line: int, without_line: int, tmp_path: Path) -> None:
+    pages: list[list[Text]] = [
+        [*body(f"Tekst {page}."), Text(50, BOTTOM, ADDRESS)] for page in range(with_line)
+    ]
+    pages += [body(f"Drugi tekst {page}.") for page in range(without_line)]
+
+    result = extract(tmp_path, pages)
+
+    assert result.text.count(ADDRESS) == with_line
+    assert result.running_lines == ()
+
+
+def test_the_same_line_outside_the_margins_stays(tmp_path: Path) -> None:
+    pages = [body("Isti izmišljeni red.", f"Tekst stranice {page}.") for page in (1, 2, 3)]
+
+    result = extract(tmp_path, pages)
+
+    assert result.text.count("Isti izmišljeni red.") == 3
+    assert result.running_lines == ()
+
+
+def test_a_running_line_inside_the_page_stays(tmp_path: Path) -> None:
+    pages = [[*body("Tekst."), Text(50, BOTTOM, ADDRESS)] for _ in range(3)]
+    pages[1].insert(0, Text(50, 400, ADDRESS))
+
+    assert extract(tmp_path, pages).text.count(ADDRESS) == 1
+
+
+def test_a_running_line_beside_text_is_removed_from_that_line(tmp_path: Path) -> None:
+    pages = [[*body("Tekst."), Text(50, BOTTOM, ADDRESS)] for _ in range(3)]
+    pages[1].extend([Text(50, 800, "Zadnja riječ."), Text(300, 800, ADDRESS)])
+    pages[1].append(Text(50, 785, "Sljedeći red."))
+
+    result = extract(tmp_path, pages)
+
+    assert "Zadnja riječ.\nSljedeći red." in result.text
+    assert ADDRESS not in result.text

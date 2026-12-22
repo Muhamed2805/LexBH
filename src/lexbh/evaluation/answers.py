@@ -120,7 +120,7 @@ async def _measure(
         cases: list[EvalCase | UnanswerableCase] = [*answerable, *unanswerable]
         outcomes = []
         for case in cases:
-            citations = (await answerer.answer(engine, case.question)).citations
+            citations = (await answerer.answer(engine, case.question, case.place)).citations
             outcomes.append(
                 Outcome(
                     case=case,

@@ -65,6 +65,31 @@ def test_error_diagnostics_keep_a_law_out() -> None:
     assert problems == ["1 error-severity diagnostics (DUPLICATE_ARTICLE)"]
 
 
+def test_an_accepted_repeated_article_does_not_keep_a_law_out() -> None:
+    assert storage_problems(parse(DUPLICATE_ARTICLE_LAW), frozenset({"1"})) == []
+
+
+def test_every_repeated_article_must_be_accepted() -> None:
+    two = f"{DUPLICATE_ARTICLE_LAW}\nČlan 2a.\nTreći.\n\nČlan 2a.\nČetvrti.\n"
+
+    problems = storage_problems(parse(two), frozenset({"1"}))
+
+    assert problems == ["2 error-severity diagnostics (DUPLICATE_ARTICLE)"]
+    assert storage_problems(parse(two), frozenset({"1", "2a"})) == []
+
+
+def test_an_accepted_article_must_be_repeated() -> None:
+    result = parse_fixture(LATIN_FIXTURE)
+
+    assert storage_problems(result, frozenset({"4"})) == ["article 4 is not repeated"]
+
+
+def test_rows_number_the_occurrences_of_a_repeated_article() -> None:
+    rows = law_rows(parse(DUPLICATE_ARTICLE_LAW))
+
+    assert [row["occurrence"] for row in rows.articles] == [1, 2]
+
+
 def test_unassigned_text_keeps_a_law_out() -> None:
     result = parse_fixture(LATIN_FIXTURE)
     span = UnassignedSpan(start=0, end=1, text=result.law.source_text[:1])

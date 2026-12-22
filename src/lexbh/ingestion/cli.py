@@ -20,7 +20,13 @@ from lexbh.ingestion.models import (
     PointKind,
     StructureKind,
 )
-from lexbh.ingestion.source import DEFAULT_ENCODING, LawSourceError, build_metadata, read_law
+from lexbh.ingestion.source import (
+    DEFAULT_ENCODING,
+    LawSourceError,
+    build_metadata,
+    glyph_replacement,
+    read_law,
+)
 
 _EXIT_CLEAN = 0
 _EXIT_FINDINGS = 1
@@ -62,6 +68,17 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--encoding",
         help=f"Python codec name for text files (default: {DEFAULT_ENCODING}); not for PDFs",
+    )
+    parser.add_argument(
+        "--replace-glyph",
+        action="append",
+        default=[],
+        type=glyph_replacement,
+        metavar="PAGE=TEXT",
+        help=(
+            "text of a glyph that a PDF page does not map to a character, read from the print; "
+            "repeatable, in reading order for one page"
+        ),
     )
     parser.add_argument("--articles", action="store_true", help="add a document outline")
     return parser
@@ -133,6 +150,15 @@ def _pdf_section(extraction: PdfExtraction) -> list[str]:
             f"empty pages: {_joined_or_none(extraction.empty_pages)}",
             "unmatched page number candidates: "
             f"{_joined_or_none(extraction.unmatched_page_number_candidates)}",
+            "running lines removed: "
+            + _joined_or_none(
+                f"{one_line(line.text)} ({line.pages} pages)" for line in extraction.running_lines
+            ),
+            "glyphs replaced: "
+            + _joined_or_none(
+                f"page {item.page} {item.glyph!r} as {item.text!r} in {one_line(item.line)!r}"
+                for item in extraction.replaced_glyphs
+            ),
             f"footnotes removed: {len(extraction.footnotes)}",
             "footnote pages: "
             f"{_joined_or_none(sorted({note.page for note in extraction.footnotes}))}",
@@ -291,7 +317,7 @@ def _render_report(
 def _inspect(args: argparse.Namespace) -> int:
     try:
         metadata = build_metadata(args.law_id, args.title, args.jurisdiction)
-        source = read_law(args.path, metadata, args.encoding)
+        source = read_law(args.path, metadata, args.encoding, args.replace_glyph)
     except LawSourceError as error:
         raise _CliError(str(error)) from error
 

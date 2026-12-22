@@ -9,6 +9,7 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     Computed,
@@ -85,6 +86,7 @@ def _create_search_function(target: MetaData, connection: Connection, **_: objec
     connection.exec_driver_sql(CREATE_FOLD_FUNCTION)
 
 
+_SOURCE_URL_PATTERN = r"^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/\S*)?$"
 _SHA256_PATTERN = "^[0-9a-f]{64}$"
 _LAW_ID_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$"
 
@@ -110,6 +112,8 @@ laws = Table(
     Column("gazette_citation", Text),
     Column("published_on", Date),
     Column("effective_from", Date),
+    Column("source_url", Text),
+    Column("official", Boolean, nullable=False),
     Column("source_text", Text, nullable=False),
     Column("source_sha256", String(64), nullable=False),
     Column("content_sha256", String(64), nullable=False),
@@ -122,6 +126,7 @@ laws = Table(
     CheckConstraint(_one_of("jurisdiction", Jurisdiction), name="jurisdiction_known"),
     CheckConstraint(f"source_sha256 ~ '{_SHA256_PATTERN}'", name="source_sha256_is_hex"),
     CheckConstraint(f"content_sha256 ~ '{_SHA256_PATTERN}'", name="content_sha256_is_hex"),
+    CheckConstraint(f"source_url ~ '{_SOURCE_URL_PATTERN}'", name="source_url_is_web_address"),
     CheckConstraint("preamble_end >= 0", name="preamble_end_not_negative"),
     CheckConstraint("closing_start >= preamble_end", name="closing_after_preamble"),
 )
@@ -149,14 +154,18 @@ articles = Table(
     Column("position", Integer, nullable=False),
     Column("number", Integer, nullable=False),
     Column("suffix", Text),
+    Column("occurrence", Integer, nullable=False),
     Column("label", Text, nullable=False),
     Column("title", Text),
     Column("text", Text, nullable=False),
     Column("start_offset", Integer, nullable=False),
     Column("end_offset", Integer, nullable=False),
     UniqueConstraint("law_id", "position"),
-    # A citation must name one article, so a law never holds two articles with one label.
-    UniqueConstraint("law_id", "number", "suffix", postgresql_nulls_not_distinct=True),
+    # A citation must name one article, so articles with the same number have an occurrence.
+    UniqueConstraint(
+        "law_id", "number", "suffix", "occurrence", postgresql_nulls_not_distinct=True
+    ),
+    CheckConstraint("occurrence > 0", name="occurrence_positive"),
     CheckConstraint("position >= 0", name="position_not_negative"),
     CheckConstraint("number >= 0", name="number_not_negative"),
     *_span_checks(),

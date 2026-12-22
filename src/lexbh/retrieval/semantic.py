@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from lexbh.embeddings.models import EmbeddingModel
 from lexbh.embeddings.store import vector_literal
+from lexbh.ingestion.models import Jurisdiction
 from lexbh.retrieval.lexical import DEFAULT_LIMIT, MAX_LIMIT, SearchHit, search_lexical
 
 RRF_K = 60
@@ -32,10 +33,12 @@ _SEARCH = text(
     CROSS JOIN (SELECT CAST(CAST(:embedding AS text) AS vector) AS vector) q
     WHERE e.model = :model
       AND (CAST(:law_ids AS text[]) IS NULL OR k.law_id = ANY(CAST(:law_ids AS text[])))
+      AND (CAST(:jurisdictions AS text[]) IS NULL
+           OR l.jurisdiction = ANY(CAST(:jurisdictions AS text[])))
     ORDER BY e.embedding <=> q.vector, k.law_id, k.position
     LIMIT :limit
     """
-).bindparams(bindparam("law_ids", value=None))
+).bindparams(bindparam("law_ids", value=None), bindparam("jurisdictions", value=None))
 
 
 def _check_limit(limit: int) -> None:
@@ -50,6 +53,7 @@ async def search_semantic(
     *,
     limit: int = DEFAULT_LIMIT,
     law_ids: Sequence[str] | None = None,
+    jurisdictions: Sequence[Jurisdiction] | None = None,
 ) -> list[SearchHit]:
     """Return the chunks whose vectors from ``model`` are closest to the question vector."""
     _check_limit(limit)
@@ -64,6 +68,9 @@ async def search_semantic(
             "embedding": vector_literal(query_vector),
             "model": model.name,
             "law_ids": list(law_ids) if law_ids is not None else None,
+            "jurisdictions": (
+                [item.value for item in jurisdictions] if jurisdictions is not None else None
+            ),
             "limit": limit,
         },
     )
@@ -107,12 +114,20 @@ async def search_hybrid(
     *,
     limit: int = DEFAULT_LIMIT,
     law_ids: Sequence[str] | None = None,
+    jurisdictions: Sequence[Jurisdiction] | None = None,
 ) -> list[SearchHit]:
     """Fuse the best full-text and semantic chunks. A hit's score is its fused score."""
     _check_limit(limit)
-    lexical = await search_lexical(connection, question, limit=MAX_LIMIT, law_ids=law_ids)
+    lexical = await search_lexical(
+        connection, question, limit=MAX_LIMIT, law_ids=law_ids, jurisdictions=jurisdictions
+    )
     semantic = await search_semantic(
-        connection, query_vector, model, limit=MAX_LIMIT, law_ids=law_ids
+        connection,
+        query_vector,
+        model,
+        limit=MAX_LIMIT,
+        law_ids=law_ids,
+        jurisdictions=jurisdictions,
     )
     hits = {hit.chunk_id: hit for hit in (*lexical, *semantic)}
     fused = reciprocal_rank_fusion(

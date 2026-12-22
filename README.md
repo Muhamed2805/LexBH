@@ -63,10 +63,15 @@ docker compose run --rm --no-deps dev python -m lexbh.ingestion.cli data/raw/<fi
 Add `--articles` for a document outline. Text files are read as UTF-8 by default, so use
 `--encoding cp1250` for older Windows files.
 
-A PDF is read from its text layer, and printed page numbers are removed. Footnotes below a
-separator rule are removed as well, together with the superscript numbers that cite them, and
-the report counts them. Scanned PDFs (which would need OCR) and multi-column layouts are not
-supported.
+A PDF is read from its text layer, and printed page numbers are removed. Running lines, such as a
+web address repeated at the edge of the pages, are removed too. So are footnotes below a separator
+rule, together with the superscript numbers that cite them. The report counts all of these.
+Scanned PDFs (which would need OCR) and multi-column layouts are not supported.
+
+A PDF may draw a letter with a glyph that its text layer does not map to a character. Such a file
+is refused as damaged text. Check the letter against the printed page, then name it with
+`--replace-glyph PAGE=TEXT`, once for every unmapped glyph of the page, in reading order. The
+report lists each replacement with its line. The load command accepts the same option.
 
 Besides parts, divisions, chapters, and sections named by keyword, the parser reads the group
 headings of consolidated texts: `A. TITLE` above a division (a subpart) or inside one (a
@@ -91,7 +96,11 @@ docker compose run --rm dev python -m lexbh.ingestion.load data/raw/<file>.pdf -
 ```
 
 `--gazette-citation`, `--published-on`, and `--effective-from` (dates as `YYYY-MM-DD`) add
-optional metadata.
+optional metadata. `--source-url` records the web address of the file. `--official` marks a text
+published by the official gazette. Without it, the web page labels the text as unofficial.
+
+Some consolidated texts print two articles with the same number. Such a law is refused unless you
+check the source and name each repeated number with `--accept-repeated-article <number>`.
 
 - A law is stored as a whole in one transaction, together with its structure headings, articles,
   paragraphs, points, diagnostics, and retrieval chunks.
@@ -179,15 +188,16 @@ dataset header before you run it. `--k` (repeatable) sets the rank cutoffs, and 
 selects the retrieval to measure (`lexical`, `semantic`, or `hybrid`). Compare retrieval changes on
 this dataset, and never change a case to suit a retriever.
 
-Results on 111 questions over 504 chunks of two laws:
+Results on 200 questions over 1928 chunks of seven laws:
 
 | Retrieval              | hit@1 | hit@10 | MRR   |
 | ---------------------- | ----- | ------ | ----- |
-| lexical                | 0.360 | 0.676  | 0.458 |
-| semantic, `bge-m3`     | 0.775 | 0.991  | 0.852 |
-| hybrid, `bge-m3`       | 0.523 | 0.883  | 0.650 |
+| lexical                | 0.260 | 0.675  | 0.389 |
+| semantic, `bge-m3`     | 0.795 | 0.990  | 0.869 |
+| hybrid, `bge-m3`       | 0.505 | 0.900  | 0.643 |
 
-These are the embedding models compared, with semantic search only:
+The embedding models were compared earlier, on 111 questions over 504 chunks of two laws, with
+semantic search only:
 
 | Model                                   | hit@1 | hit@10 | MRR   |
 | --------------------------------------- | ----- | ------ | ----- |
@@ -215,22 +225,24 @@ article is quoted and how often LexBH refuses:
 docker compose run --rm dev python -m lexbh.evaluation.answers data/eval/retrieval.jsonl data/eval/unanswerable.jsonl --errors
 ```
 
-Results with `bge-m3`, the minimum score 0.55, and at most three quoted articles:
+Results with `bge-m3`, the minimum score 0.57, and at most three quoted articles:
 
 | Questions with an answer | Number     |
 | ------------------------ | ---------- |
-| right article quoted     | 99 of 111  |
-| only wrong articles      | 9 of 111   |
-| refused                  | 3 of 111   |
+| right article quoted     | 181 of 200 |
+| only wrong articles      | 8 of 200   |
+| refused                  | 11 of 200  |
 
-| Questions without an answer        | Refused  |
-| ---------------------------------- | -------- |
-| not about law                      | 12 of 12 |
-| about a law that is not stored     | 21 of 22 |
-| close to the topic of a stored law | 15 of 22 |
+| Questions without an answer               | Refused  |
+| ----------------------------------------- | -------- |
+| not about law                             | 12 of 12 |
+| about a law that is not stored            | 13 of 14 |
+| close to the topic of a stored law        | 18 of 29 |
+| answered by a law of another place only   | 6 of 6   |
 
 The minimum score was chosen on these same questions, so expect somewhat worse results on new
-ones. LexBH still quotes wrong articles for some questions, most often when the topic is close to a
+ones. It gave the fewest errors of all three kinds together, and it was also the most frequent
+best value on random halves of the questions. LexBH still quotes wrong articles for some questions, most often when the topic is close to a
 stored law. Measure again whenever a law is added or the embedding model changes.
 
 ## Running the API
@@ -238,7 +250,8 @@ stored law. Measure again whenever a law is added or the embedding model changes
 The API needs the vectors described in [Search by meaning](#search-by-meaning), and the model
 weights that the indexing command downloads. Loading the model takes about 2.5 GB of memory.
 
-Build the API image and start PostgreSQL, which is published on `127.0.0.1:5433`:
+Build the API image and start PostgreSQL, which is published on `127.0.0.1:5433`
+(set `LEXBH_DB_PORT` in `.env` to use another port):
 
 ```powershell
 docker compose build api
@@ -273,6 +286,10 @@ Then open <http://127.0.0.1:8000> to ask questions in the browser, or use the en
 $body = [Text.Encoding]::UTF8.GetBytes('{"question": "Koliko traje probni rad?"}')
 Invoke-RestMethod http://127.0.0.1:8000/api/ask -Method Post -ContentType 'application/json' -Body $body
 ```
+
+Add `"place": "FBIH"`, `"RS"`, or `"BD"` (Brčko District) to search only the laws that apply there:
+the state laws and the laws of that place. Without a place, LexBH searches all laws. The web page
+offers the same choice.
 
 No language model writes the answers. LexBH returns up to three whole articles, checks that each
 quote is exactly what the stored law says, and returns `no_answer` when no article is close enough.

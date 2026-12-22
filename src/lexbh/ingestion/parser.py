@@ -51,7 +51,8 @@ _ARTICLE_SUFFIX_RE = re.compile(
     re.IGNORECASE,
 )
 _SEPARATED_CONJUNCTIONS = frozenset({"i", "и"})
-_BARE_TAIL_RE = re.compile(r"^\s*\.?\s*$")
+# Publishers mark articles changed by a court decision with asterisks, as in "Član 258*".
+_BARE_TAIL_RE = re.compile(r"^\s*\.?\s*\*{0,3}\s*$")
 _PARAGRAPH_TAIL_RE = re.compile(r"^\s*\.?\s*(?=\([0-9]{1,3}\))")
 _PARENTHESIZED_TAIL_RE = re.compile(r"^\s*\.?\s*\((?P<title>.+)\)$")
 _INLINE_TAIL_RE = re.compile(r"^(?:\s*\.\s*(?:[-–—]\s+)?|\s*:\s*|\s+[-–—]\s+)(?P<title>\S.*)$")
@@ -170,19 +171,38 @@ _STRUCTURE_PATTERNS = (
 _ROMAN_DIVISION_RE = re.compile(r"^(?P<label>[IVXІХ]+)(?:\.\s*|\s*[-–—]\s*|\s+)(?P<title>\S.*)$")
 _DASHED_ROMAN_DIVISION_RE = re.compile(r"^[IVXІХ]+\s*[-–—]\s*\S")
 _SMALL_ROMAN_RE = re.compile(r"X{0,3}(?:IX|IV|V?I{0,3})")
+# Text transliterated from Cyrillic writes one capital letter as "Nj", as in "PLATE I PRIMANjA".
+_MIXED_DIGRAPH_RE = re.compile(r"(?<=[LN])j|(?<=D)ž")
+# A title that ends with one of these words goes on in the next line.
+_CONNECTING_WORDS = frozenset(
+    "I U O S SA NA ZA OD DO PO IZ TE ILI И У О С СА НА ЗА ОД ДО ПО ИЗ ТЕ ИЛИ".split()  # noqa: SIM905
+)
 _ROMAN_LOOKALIKES = str.maketrans({"І": "I", "Х": "X"})
 _ROMAN_NUMERAL_RE = re.compile(r"M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})")
 _TITLE_WORD_RE = re.compile(r"[^\W\d_]+")
 _LETTER_SPACED_RE = re.compile(r"[^\W\d_](?: [^\W\d_]){2,}")
 # Headings that name a group of articles: "A. OPĆI DIO", "1. Važenje zakona", "a) Dostava".
 _LETTERED_HEADING_RE = re.compile(r"^(?P<label>[A-ZČĆĐŠŽ]|[А-ШЂЈЉЊЋЏ])\.\s+(?P<title>\S.*)$")
-_NUMBERED_SECTION_RE = re.compile(r"^(?P<label>[0-9]{1,2})\.\s+(?P<title>\S.*)$")
-_LETTERED_SUBSECTION_RE = re.compile(rf"^(?P<label>{_LETTER})\)\s+(?P<title>\S.*)$")
+_NUMBERED_SECTION_RE = re.compile(
+    rf"^(?P<number>[0-9]{{1,2}})(?P<suffix>{_LETTER}?)\.\s+(?P<title>\S.*)$"
+)
+_SECTION_LABEL_RE = re.compile(rf"(?P<number>[0-9]{{1,2}})(?P<suffix>{_LETTER}?)")
+_DOTTED_SUBSECTION_RE = re.compile(
+    r"^(?P<label>(?P<section>[0-9]{1,2})\.[0-9]{1,2})\.\s+(?P<title>\S.*)$"
+)
+_SUBSECTION_RE = re.compile(rf"^(?P<label>{_LETTER}|[0-9]{{1,2}})\)\s+(?P<title>\S.*)$")
 # A consolidated text may end with the final provisions of each amending law, after a line of
-# asterisks and the gazette citation of that law. These provisions are not articles of the law.
+# asterisks or the words "Samostalni član", and the gazette citation of that law. These provisions
+# are not articles of the law.
 _APPENDIX_SEPARATOR_RE = re.compile(r"^\*(?:\s*\*){2,}$")
+_SEPARATE_ARTICLES_RE = re.compile(
+    r"^(?:samostalni\s+član(?:ovi|ci|ak)?\s+zakona|самостални\s+члан(?:ови|ци|ак)?\s+закона)\b",
+    re.IGNORECASE,
+)
+_MAX_SEPARATE_ARTICLES_TITLE_LINES = 3
 _GAZETTE_CITATION_RE = re.compile(
-    r"^[\"'„“”«»]?\s*(?:služben|sluzben|службен)\w*\s+(?:glasnik|list|novine|гласник|лист|новине)"
+    r"^\(?[\"'„“”«»]?\s*(?:(?:služben|sluzben|службен)\w*|sl\.|сл\.)"
+    r"\s+(?:glasnik|list|novine|гласник|лист|новине)"
     r"\b.*\b(?:broj|br\.|број|бр\.)\s*[0-9]",
     re.IGNORECASE,
 )
@@ -211,6 +231,11 @@ _DATE_LINE_RE = re.compile(
     rf"^(?:(?:dana|дана)\s+)?{_DATE}(?:\s*(?:godine|године)\.?)?$", re.IGNORECASE
 )
 
+_REPEAL_NOTE_RE = re.compile(
+    r"\((?:brisan|presta|брисан|преста)\w*(?: da važ[ie]| да важ[ие])?\)", re.IGNORECASE
+)
+# A gazette citation on a line of its own, as under the title of a consolidated text.
+_GAZETTE_LINE_RE = re.compile(r"\([^()]*(?:glasnik|novin|гласник|новин)[^()]*\)", re.IGNORECASE)
 _TERMINAL_PUNCTUATION = ".,:;!?"
 _SENTENCE_END = ".!?"
 _CITATION_WORDS = (
@@ -229,6 +254,13 @@ _CITATION_END_RE = re.compile(
     rf"|(?:{_either(_CITATION_ABBREVIATIONS.split())})\.?)\s*$",
     re.IGNORECASE,
 )
+# A citation such as "iz člana 154. stav" or "iz st. (1), (2) i" goes on with "(3)" in the next
+# line.
+_PARAGRAPH_CITATION_END_RE = re.compile(
+    r"(?<![\w-])(?:stav\w{0,3}|st\.|став\w{0,3}|ст\.)"
+    r"(?:\s*\([0-9]{1,3}\)(?:\s*,|\s+(?:i|ili|do|и|или|до))(?=\s|$))*\s*$",
+    re.IGNORECASE,
+)
 _TITLE_BLOCK_STOPS = ".,;:"
 _BEFORE_TITLE_BLOCK = ".;:"
 _QUOTATION_MARKS = "\"'„“”«»‘’‚"
@@ -240,6 +272,8 @@ _BARE_LAW_TITLES = frozenset({"ZAKON", "ЗАКОН"})
 _MAX_TITLE_ABOVE_LENGTH = 80
 _MAX_TITLE_LENGTH = 120
 _MAX_TITLE_ABOVE_LINES = 2
+_MAX_TITLE_UNDER_STRUCTURE_LINES = 3
+_MAX_GROUP_TITLE_LINES = 3
 _MAX_TITLE_BELOW_LINES = 3
 _MIN_TITLE_LETTERS = 2
 
@@ -330,7 +364,7 @@ class _ScanState:
     follows_structure: bool = False
     has_article: bool = False
     has_title_above: bool = False
-    last_section_number: int = 0
+    last_section: tuple[int, str] = (0, "")
     last_subsection: str | None = None
 
 
@@ -596,6 +630,7 @@ def _match_any_structure(
         or _match_lettered_heading(lines, index, state)
         or _match_numbered_section(lines, index, state)
         or _match_lettered_subsection(lines, index, state)
+        or _match_dotted_subsection(lines, index, state)
         or _match_unnumbered_division(lines, index, state)
     )
 
@@ -606,8 +641,12 @@ def _track_numbering(state: _ScanState, heading: StructureHeading) -> None:
         state.last_subsection = _canonical_letter(heading.label)
         return
     state.last_subsection = None
-    if heading.kind is StructureKind.SECTION and heading.label.isdigit():
-        state.last_section_number = int(heading.label)
+    if heading.kind is not StructureKind.SECTION:
+        state.last_section = (0, "")
+        return
+    section = _SECTION_LABEL_RE.fullmatch(heading.label)
+    if section is not None:
+        state.last_section = (int(section["number"]), _canonical_letter(section["suffix"]))
 
 
 def _previous_allows_heading(lines: list[_Line], index: int, state: _ScanState) -> bool:
@@ -818,7 +857,9 @@ def _title_above(
 ) -> tuple[str, int] | None:
     """Read a title of one or two lines above a heading, across any blank lines.
 
-    Text directly under an article heading is always the body of that article.
+    Under a structure heading the title may have three lines, because a group title without a
+    number may stand above it. Text directly under an article heading is always the body of that
+    article.
     """
     floor = state.consumed_through
     last = heading_index - 1
@@ -833,11 +874,11 @@ def _title_above(
         and lines[first - 1].content[-1] not in _TITLE_BLOCK_STOPS
     ):
         first -= 1
-    if last - first + 1 > _MAX_TITLE_ABOVE_LINES:
-        return None
-
     boundary = first - 1
     follows_heading = boundary == floor and state.follows_structure
+    limit = _MAX_TITLE_UNDER_STRUCTURE_LINES if follows_heading else _MAX_TITLE_ABOVE_LINES
+    if last - first + 1 > limit:
+        return None
     if boundary >= 0 and not lines[boundary].is_blank and not follows_heading:
         ends_sentence = lines[boundary].content[-1] in _BEFORE_TITLE_BLOCK
         if boundary == floor or not ends_sentence:
@@ -899,7 +940,12 @@ def _structure_parts(content: str) -> _StructureParts | None:
 
 
 def _is_fully_uppercase(content: str) -> bool:
-    return any(character.isalpha() for character in content) and content == content.upper()
+    uppercase = content.upper()
+    has_letter = any(character.isalpha() for character in content)
+    return has_letter and uppercase in (
+        content,
+        _MIXED_DIGRAPH_RE.sub(lambda match: match[0].upper(), content),
+    )
 
 
 def _is_roman_range(content: str) -> bool:
@@ -951,10 +997,28 @@ def _match_keyword_structure(
             title = following.content
             end = following.end
             next_index += 1
+            if not parts.title_case and _continues_chapter_title(lines, next_index):
+                title = f"{title} {lines[next_index].content}"
+                end = lines[next_index].end
+                next_index += 1
     heading = StructureHeading(
         kind=parts.kind, label=parts.label, title=title, start=line.content_start, end=end
     )
     return _StructureDraft(heading=heading, first_index=index, next_index=next_index)
+
+
+def _continues_chapter_title(lines: list[_Line], index: int) -> bool:
+    """Report whether an uppercase line is the second line of the title above it.
+
+    Directly above an article it is the title of that article, unless the line before it ends
+    with a word that needs a continuation.
+    """
+    if not _continues_division_title(lines, index):
+        return False
+    last_word = lines[index - 1].content.split()[-1]
+    return last_word in _CONNECTING_WORDS or not _is_article_line(
+        lines, _next_content(lines, index + 1)
+    )
 
 
 def _is_structure_title_below(line: _Line, title_case: bool) -> bool:
@@ -967,16 +1031,6 @@ def _is_structure_title_below(line: _Line, title_case: bool) -> bool:
         content[0].isupper()
         and len(content) <= _MAX_TITLE_LENGTH
         and content[-1] not in _TERMINAL_PUNCTUATION
-    )
-
-
-def _can_start_roman_division(lines: list[_Line], index: int, state: _ScanState) -> bool:
-    """Require a blank line or a heading above, or a finished sentence above a dashed heading."""
-    if index == 0 or lines[index - 1].is_blank or _follows_structure(index, state):
-        return True
-    return (
-        lines[index - 1].content[-1] in _SENTENCE_END
-        and _DASHED_ROMAN_DIVISION_RE.match(lines[index].content) is not None
     )
 
 
@@ -995,6 +1049,7 @@ def _continues_division_title(lines: list[_Line], index: int) -> bool:
         and content[0] not in _QUOTATION_MARKS
         and not _is_marker(content)
         and not _is_heading_like(content)
+        and _DOTTED_NUMBER_RE.match(content) is None
         and not _is_closing_line(lines, index)
     )
 
@@ -1002,7 +1057,7 @@ def _continues_division_title(lines: list[_Line], index: int) -> bool:
 def _match_roman_division(
     lines: list[_Line], index: int, state: _ScanState
 ) -> _StructureDraft | None:
-    if not _can_start_roman_division(lines, index, state):
+    if not _follows_block_end(lines, index, state):
         return None
     if _continues_centered_title(lines, index, state):
         return None
@@ -1017,6 +1072,12 @@ def _match_roman_division(
         title = f"{title} {lines[next_index].content}"
         end = lines[next_index].end
         next_index += 1
+    if (
+        not _starts_block(lines, index, state)
+        and _DASHED_ROMAN_DIVISION_RE.match(line.content) is None
+        and not _precedes_group_member(lines, next_index)
+    ):
+        return None
     heading = StructureHeading(
         kind=StructureKind.DIVISION,
         label=label,
@@ -1036,12 +1097,24 @@ def _follows_structure(index: int, state: _ScanState) -> bool:
     return index - 1 == state.consumed_through and state.follows_structure
 
 
+def _starts_block(lines: list[_Line], index: int, state: _ScanState) -> bool:
+    """Require a blank line or a heading above a line."""
+    return index == 0 or lines[index - 1].is_blank or _follows_structure(index, state)
+
+
 def _follows_block_end(lines: list[_Line], index: int, state: _ScanState) -> bool:
-    """Require a blank line, a heading, or a finished sentence above a line."""
-    if index == 0 or _follows_structure(index, state):
+    """Require a blank line, a heading, a finished sentence, or a closed note above a line.
+
+    A closed note is a note of repeal or a gazette citation in parentheses.
+    """
+    if _starts_block(lines, index, state):
         return True
-    previous = lines[index - 1]
-    return previous.is_blank or previous.content[-1] in _SENTENCE_END
+    previous = lines[index - 1].content
+    return (
+        previous[-1] in _SENTENCE_END
+        or _REPEAL_NOTE_RE.fullmatch(previous) is not None
+        or _GAZETTE_LINE_RE.fullmatch(previous) is not None
+    )
 
 
 def _next_content(lines: list[_Line], start: int) -> int | None:
@@ -1077,25 +1150,89 @@ def _lettered_parts(content: str) -> tuple[str, str] | None:
     return match["label"], match["title"]
 
 
-def _numbered_section_parts(lines: list[_Line], index: int) -> tuple[int, str] | None:
-    """Read ``1. Title`` that stands directly above an article or a lettered subsection."""
+def _precedes_group_member(lines: list[_Line], start: int) -> bool:
+    """Report whether an article, with or without titles above it, or a group heading follows."""
+    following = _next_content(lines, start)
+    if following is None or lines[following].heading_blocked:
+        return False
+    return (
+        _precedes_article(lines, start, _MAX_TITLE_UNDER_STRUCTURE_LINES)
+        or _subsection_parts(lines, following, titles_above=True) is not None
+        or _numbered_section_parts(lines, following, titles_above=True) is not None
+    )
+
+
+def _uppercase_title(lines: list[_Line], index: int, title: str) -> tuple[str, int]:
+    """Join the uppercase lines that continue an uppercase title, and return its last index."""
+    last = index
+    while last - index + 1 < _MAX_GROUP_TITLE_LINES and _continues_division_title(lines, last + 1):
+        last += 1
+        title = f"{title} {lines[last].content}"
+    return title, last
+
+
+def _numbered_section_parts(
+    lines: list[_Line], index: int, *, titles_above: bool
+) -> tuple[int, str, str, int] | None:
+    """Read ``1. Title`` that stands above an article or a subsection.
+
+    An uppercase title, or any title in a law that puts titles above its articles, may have an
+    article title below it. Returns the number, its letter, the title, and the index of the last
+    title line.
+    """
     match = _NUMBERED_SECTION_RE.match(lines[index].content)
     if match is None or not _is_group_title(match["title"]):
         return None
-    following = _next_content(lines, index + 1)
-    if _is_article_line(lines, following):
-        return int(match["label"]), match["title"]
-    if following is not None and _subsection_parts(lines, following) is not None:
-        return int(match["label"]), match["title"]
+    title, last = match["title"], index
+    uppercase = _is_fully_uppercase(title)
+    if uppercase:
+        title, last = _uppercase_title(lines, index, title)
+    elif _is_lowercase_continuation(lines, index + 1):
+        title, last = f"{title} {lines[index + 1].content}", index + 1
+    number, suffix = int(match["number"]), match["suffix"]
+    following = _next_content(lines, last + 1)
+    if following is None:
+        return None
+    dotted = _dotted_subsection_parts(lines, following)
+    if (
+        _is_article_line(lines, following)
+        or _subsection_parts(lines, following, titles_above=uppercase or titles_above) is not None
+        or (dotted is not None and dotted[0] == number)
+        or (
+            (uppercase or titles_above)
+            and _precedes_article(lines, last + 1, _MAX_TITLE_UNDER_STRUCTURE_LINES)
+        )
+    ):
+        return number, suffix, title, last
     return None
 
 
-def _subsection_parts(lines: list[_Line], index: int) -> tuple[str, str, int] | None:
-    """Read ``a) Title`` of one or two lines that stands directly above an article.
+def _is_lowercase_continuation(lines: list[_Line], index: int) -> bool:
+    if index >= len(lines) or lines[index].is_blank:
+        return False
+    return lines[index].content[0].islower() and _continues_group_title(lines[index])
 
-    Returns the letter as written, the title, and the index of the last title line.
+
+def _dotted_subsection_parts(lines: list[_Line], index: int) -> tuple[int, str, str] | None:
+    """Read ``2.1. Title`` above an article: the section number, the label, and the title."""
+    match = _DOTTED_SUBSECTION_RE.match(lines[index].content)
+    if match is None or not _is_group_title(match["title"]):
+        return None
+    if not _is_article_line(lines, _next_content(lines, index + 1)):
+        return None
+    return int(match["section"]), match["label"], match["title"]
+
+
+def _subsection_parts(
+    lines: list[_Line], index: int, *, titles_above: bool
+) -> tuple[str, str, int] | None:
+    """Read ``a) Title`` or ``1) Title`` of one or two lines that stands above an article.
+
+    In a law that puts titles above its articles, a second line that starts with a capital letter
+    is the title of the article. Returns the label as written, the title, and the index of the
+    last title line.
     """
-    match = _LETTERED_SUBSECTION_RE.match(lines[index].content)
+    match = _SUBSECTION_RE.match(lines[index].content)
     if match is None or not _is_group_title(match["title"]):
         return None
     title = match["title"]
@@ -1103,14 +1240,17 @@ def _subsection_parts(lines: list[_Line], index: int) -> tuple[str, str, int] | 
     following = _next_content(lines, index + 1)
     if following == index + 1 and not _is_article_line(lines, following):
         second = lines[following]
-        if not _continues_group_title(second):
-            return None
-        title = f"{title} {second.content}"
-        last = following
-        following = _next_content(lines, following + 1)
-    if not _is_article_line(lines, following):
-        return None
-    return match["label"], title, last
+        if not titles_above or second.content[0].islower():
+            if not _continues_group_title(second):
+                return None
+            title = f"{title} {second.content}"
+            last = following
+            following = _next_content(lines, following + 1)
+    if _is_article_line(lines, following) or (
+        titles_above and _precedes_article(lines, last + 1, _MAX_TITLE_UNDER_STRUCTURE_LINES)
+    ):
+        return match["label"], title, last
+    return None
 
 
 def _continues_group_title(line: _Line) -> bool:
@@ -1144,48 +1284,73 @@ def _match_lettered_heading(
     parts = _lettered_parts(lines[index].content)
     if parts is None or not _follows_block_end(lines, index, state):
         return None
-    following = _next_content(lines, index + 1)
+    label, title = parts
+    title, last = _uppercase_title(lines, index, title)
+    following = _next_content(lines, last + 1)
     if following is None or lines[following].heading_blocked:
         return None
     if _division_parts(lines[following].content) is not None:
         kind = StructureKind.SUBPART
-    elif (
-        _is_article_line(lines, following) or _numbered_section_parts(lines, following) is not None
-    ):
+    elif _precedes_group_member(lines, last + 1):
         kind = StructureKind.CHAPTER
     else:
         return None
-    label, title = parts
-    return _group_heading(kind, label, title, lines, index, index)
+    return _group_heading(kind, label, title, lines, index, last)
 
 
 def _match_numbered_section(
     lines: list[_Line], index: int, state: _ScanState
 ) -> _StructureDraft | None:
-    """Read ``1. Title`` above an article. Numbering may restart at 1 but never goes back."""
-    parts = _numbered_section_parts(lines, index)
+    """Read ``1. Title`` above an article.
+
+    Numbering may restart at 1. It goes back to another number only above ``2.1. Title``, which
+    shows that the number belongs to a section.
+    """
+    parts = _numbered_section_parts(lines, index, titles_above=state.has_title_above)
     if parts is None or not _follows_block_end(lines, index, state):
         return None
-    number, title = parts
-    if number != 1 and number <= state.last_section_number:
+    number, suffix, title, last = parts
+    section = (number, _canonical_letter(suffix))
+    following = _next_content(lines, last + 1)
+    has_dotted = following is not None and _dotted_subsection_parts(lines, following) is not None
+    if section != (1, "") and section <= state.last_section and not has_dotted:
         return None
-    return _group_heading(StructureKind.SECTION, str(number), title, lines, index, index)
+    return _group_heading(StructureKind.SECTION, f"{number}{suffix}", title, lines, index, last)
 
 
 def _match_lettered_subsection(
     lines: list[_Line], index: int, state: _ScanState
 ) -> _StructureDraft | None:
-    """Read ``a) Title`` above an article, as the first or the next letter of its section."""
-    parts = _subsection_parts(lines, index)
+    """Read ``a) Title`` or ``1) Title``, as the first or the next one of its section."""
+    parts = _subsection_parts(lines, index, titles_above=state.has_title_above)
     if parts is None or not _follows_block_end(lines, index, state):
         return None
     label, title, last = parts
     previous = state.last_subsection
-    if _canonical_letter(label) != "a" and (
-        previous is None or not _letter_follows(previous, label)
+    if _canonical_letter(label) not in ("a", "1") and (
+        previous is None or not _subsection_follows(previous, label)
     ):
         return None
     return _group_heading(StructureKind.SUBSECTION, label, title, lines, index, last)
+
+
+def _subsection_follows(previous: str, label: str) -> bool:
+    if label.isdigit():
+        return previous.isdigit() and int(label) == int(previous) + 1
+    return _letter_follows(previous, label)
+
+
+def _match_dotted_subsection(
+    lines: list[_Line], index: int, state: _ScanState
+) -> _StructureDraft | None:
+    """Read ``2.1. Title`` above an article, inside section 2."""
+    parts = _dotted_subsection_parts(lines, index)
+    if parts is None or not _follows_block_end(lines, index, state):
+        return None
+    section, label, title = parts
+    if section != state.last_section[0]:
+        return None
+    return _group_heading(StructureKind.SUBSECTION, label, title, lines, index, index)
 
 
 def _match_unnumbered_division(
@@ -1218,7 +1383,9 @@ def _match_unnumbered_division(
     return _StructureDraft(heading=heading, first_index=index, next_index=index + 1)
 
 
-def _precedes_article(lines: list[_Line], start: int) -> bool:
+def _precedes_article(
+    lines: list[_Line], start: int, max_title_lines: int = _MAX_TITLE_ABOVE_LINES
+) -> bool:
     """Report whether only an optional article title separates this line from a heading."""
     title_lines = 0
     for line in lines[start:]:
@@ -1229,7 +1396,7 @@ def _precedes_article(lines: list[_Line], start: int) -> bool:
         if _parse_heading(line.content) is not None:
             return True
         title_lines += 1
-        if title_lines > _MAX_TITLE_ABOVE_LINES or not _is_title_line(line):
+        if title_lines > max_title_lines or not _is_title_line(line):
             return False
     return False
 
@@ -1242,9 +1409,19 @@ def _advance_path(path: dict[StructureKind, StructureHeading], heading: Structur
     path[heading.kind] = heading
 
 
+def _opens_separate_articles(lines: list[_Line], index: int) -> bool:
+    """Match ``Samostalni član Zakona o ...`` with a gazette citation directly below it."""
+    if lines[index].quoted or _SEPARATE_ARTICLES_RE.match(lines[index].content) is None:
+        return False
+    following = lines[index + 1 : index + 1 + _MAX_SEPARATE_ARTICLES_TITLE_LINES]
+    return any(_GAZETTE_CITATION_RE.match(line.content) for line in following)
+
+
 def _find_appendix(lines: list[_Line], start_index: int) -> int:
-    """Find the line of asterisks that opens an appendix of amending-law provisions."""
+    """Find the line that opens an appendix of amending-law provisions."""
     for index in range(start_index, len(lines)):
+        if _opens_separate_articles(lines, index):
+            return index
         if _APPENDIX_SEPARATOR_RE.match(lines[index].content) is None:
             continue
         following = _next_content(lines, index + 1)
@@ -1466,7 +1643,10 @@ def _build_paragraphs(
 def _group_paragraphs(body: list[_Line]) -> list[_ParagraphDraft]:
     drafts: list[_ParagraphDraft] = []
     current: _ParagraphDraft | None = None
+    previous = ""
     for line in body:
+        wrapped = _PARAGRAPH_CITATION_END_RE.search(previous) is not None
+        previous = line.content or previous
         if line.quoted:
             if current is not None:
                 current.lines.append(line)
@@ -1474,7 +1654,7 @@ def _group_paragraphs(body: list[_Line]) -> list[_ParagraphDraft]:
                 current = _ParagraphDraft(None, [line], line.content_start)
                 drafts.append(current)
             continue
-        marker = _PARAGRAPH_RE.match(line.content)
+        marker = None if wrapped else _PARAGRAPH_RE.match(line.content)
         if marker is not None:
             current = _ParagraphDraft(int(marker[1]), [line], line.content_start + marker.end())
             drafts.append(current)

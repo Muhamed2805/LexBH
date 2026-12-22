@@ -6,6 +6,7 @@ import pytest
 
 from lexbh.ingestion.load import main
 from tests.unit.ingestion.helpers import LATIN_FIXTURE
+from tests.unit.ingestion.pdf_builder import UNMAPPED_GLYPH, Text
 from tests.unit.ingestion.test_cli import fictional_pdf_pages, write_pdf
 from tests.unit.storage.test_rows import DUPLICATE_ARTICLE_LAW
 
@@ -43,6 +44,41 @@ def test_law_with_error_diagnostics_is_refused(
     message = failure(capsys)
     assert message.startswith("refused fiktivni-zakon: ")
     assert "DUPLICATE_ARTICLE" in message
+
+
+def test_an_accepted_repeated_article_reaches_the_database(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "law.txt"
+    path.write_text(DUPLICATE_ARTICLE_LAW, encoding="utf-8")
+
+    assert run(path, "--accept-repeated-article", "1") == 2
+
+    assert failure(capsys).startswith("error: nothing stored: cannot reach the database")
+
+
+@pytest.mark.parametrize(
+    "url", ["javascript:alert(1)", "primjer.test", "https://", "https://a b", "https://[x/y"]
+)
+def test_a_source_that_is_not_a_web_address_is_refused(
+    url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(LATIN_FIXTURE, "--source-url", url) == 2
+
+    assert "source_url" in failure(capsys)
+
+
+def test_a_pdf_with_a_replaced_glyph_reaches_the_database(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first, second = fictional_pdf_pages()
+    first[2] = Text(50, 726, f"Izmišljena odredba o zv{UNMAPPED_GLYPH}nima.")
+    path = write_pdf(tmp_path, [first, second])
+
+    assert run(path) == 2
+    assert "unmapped glyph" in failure(capsys)
+    assert run(path, "--replace-glyph", "1=o") == 2
+    assert failure(capsys).startswith("error: nothing stored: cannot reach the database")
 
 
 def test_pdf_with_pages_to_review_is_refused(

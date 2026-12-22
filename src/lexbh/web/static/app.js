@@ -2,6 +2,7 @@
 
 const form = document.getElementById("form");
 const question = document.getElementById("question");
+const place = document.getElementById("place");
 const submit = document.getElementById("submit");
 const statusLine = document.getElementById("status");
 const results = document.getElementById("results");
@@ -20,11 +21,27 @@ function element(tag, text, className) {
   return node;
 }
 
+function origin(citation) {
+  const line = element("p", citation.official ? "Službeni tekst" : "Neslužbeni tekst", "source");
+  if (citation.source_url) {
+    const link = element("a", new URL(citation.source_url).hostname);
+    link.href = citation.source_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    line.append(" · Izvor: ", link);
+  }
+  return line;
+}
+
 function citationCard(citation, open) {
   const card = document.createElement("details");
   card.open = open;
   const title = citation.article_title ? ` – ${citation.article_title}` : "";
-  card.append(element("summary", `${citation.article_label}${title}`));
+  const repeated =
+    citation.article_occurrence > 1
+      ? ` (${citation.article_occurrence}. član s tim brojem)`
+      : "";
+  card.append(element("summary", `${citation.article_label}${repeated}${title}`));
   const source = [
     citation.law_title,
     jurisdictions[citation.jurisdiction],
@@ -32,6 +49,7 @@ function citationCard(citation, open) {
   ].filter(Boolean);
   card.append(element("p", source.join(" · "), "source"));
   card.append(element("blockquote", citation.quote));
+  card.append(origin(citation));
   return card;
 }
 
@@ -57,7 +75,7 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch("/api/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: question.value }),
+      body: JSON.stringify({ question: question.value, place: place.value || null }),
     });
     if (response.status === 422) {
       statusLine.textContent = "Pitanje mora imati između 3 i 500 znakova.";

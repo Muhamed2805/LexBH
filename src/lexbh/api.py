@@ -49,6 +49,10 @@ class AskRequest(BaseModel):
             max_length=MAX_QUESTION_CHARACTERS,
         ),
     ]
+    place: Literal[Jurisdiction.FBIH, Jurisdiction.RS, Jurisdiction.BD] | None = Field(
+        default=None,
+        description="Search only the laws that apply in this part of the country.",
+    )
 
 
 class CitationResponse(BaseModel):
@@ -56,8 +60,13 @@ class CitationResponse(BaseModel):
     law_title: str
     jurisdiction: Jurisdiction
     gazette_citation: str | None
+    source_url: str | None
+    official: bool = Field(description="Whether the text comes from an official gazette.")
     article_id: str
     article_label: str
+    article_occurrence: int = Field(
+        description="Above 1 for a later article of the law with the same number."
+    )
     article_title: str | None
     quote: str = Field(description="The full text of the article, exactly as stored.")
     start: int
@@ -84,7 +93,7 @@ async def ask(body: AskRequest, request: Request) -> AskResponse:
     if answerer is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, UNAVAILABLE)
     try:
-        answer = await answerer.answer(database.engine, body.question)
+        answer = await answerer.answer(database.engine, body.question, body.place)
     except (
         CitationError,
         EmbeddingError,

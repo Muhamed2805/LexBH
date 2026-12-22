@@ -116,7 +116,15 @@ def test_repository_dataset_is_valid() -> None:
     cases = load_cases(REPOSITORY_DATASET)
 
     styles = {"keyword", "paraphrase", "cyrillic", "no-diacritics"}
-    laws = {"rad": "zakon-o-radu-fbih:", "zup": "zakon-o-upravnom-postupku-bih:"}
+    laws = {
+        "rad": "zakon-o-radu-fbih:",
+        "zup": "zakon-o-upravnom-postupku-bih:",
+        "rad-rs": "zakon-o-radu-rs:",
+        "porodica": "porodicni-zakon-fbih:",
+        "nasljedstvo": "zakon-o-nasljedivanju-fbih:",
+        "saobracaj": "zakon-o-saobracaju-bih:",
+        "potrosaci": "zakon-o-zastiti-potrosaca-bih:",
+    }
     for case in cases:
         assert len(styles.intersection(case.tags)) == 1, case.id
         (law,) = set(laws).intersection(case.tags)

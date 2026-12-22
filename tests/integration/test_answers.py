@@ -17,8 +17,10 @@ from lexbh.config import Settings
 from lexbh.embeddings import EmbeddingsNotReadyError, index_chunks
 from lexbh.embeddings.models import DEFAULT_MODEL
 from lexbh.evaluation.answers import main as answers_main
-from lexbh.ingestion import parse_law
+from lexbh.ingestion import Jurisdiction, parse_law
 from lexbh.main import create_app
+from lexbh.retrieval.lexical import search_lexical
+from lexbh.retrieval.places import applicable_jurisdictions
 from lexbh.storage import store_law
 from tests.conftest import running_client
 from tests.unit.embeddings.fakes import FAKE_MODEL, FakeEmbedder
@@ -66,6 +68,50 @@ async def test_quotes_whole_articles_exactly_as_the_law_says(indexed: AsyncEngin
         assert citation.quote == source[citation.start : citation.end]
         assert citation.law_title == METADATA.title
         assert citation.jurisdiction == METADATA.jurisdiction
+
+
+@pytest.mark.parametrize(
+    ("place", "expected"),
+    [
+        (None, {"fiktivni-zakon", "fiktivni-fbih", "fiktivni-rs"}),
+        (Jurisdiction.FBIH, {"fiktivni-zakon", "fiktivni-fbih"}),
+        (Jurisdiction.RS, {"fiktivni-zakon", "fiktivni-rs"}),
+        (Jurisdiction.BD, {"fiktivni-zakon"}),
+    ],
+)
+async def test_a_place_limits_answers_to_the_laws_that_apply_there(
+    engine: AsyncEngine, place: Jurisdiction | None, expected: set[str]
+) -> None:
+    source = "Član 1.\nRegistar vodi izmišljeni ured."
+    for law_id, jurisdiction in (
+        ("fiktivni-fbih", Jurisdiction.FBIH),
+        ("fiktivni-rs", Jurisdiction.RS),
+    ):
+        metadata = METADATA.model_copy(update={"law_id": law_id, "jurisdiction": jurisdiction})
+        await store_law(engine, parse_law(source, metadata))
+    await index_chunks(engine, FakeEmbedder())
+
+    answer = await Answerer(FakeEmbedder(), -1.0).answer(engine, source, place)
+    async with engine.connect() as connection:
+        jurisdictions = applicable_jurisdictions(place)
+        lexical = await search_lexical(connection, QUESTION, limit=100, jurisdictions=jurisdictions)
+
+    assert {citation.law_id for citation in answer.citations} == expected
+    assert {hit.law_id for hit in lexical} == expected
+
+
+async def test_citations_name_the_source_of_their_law(indexed: AsyncEngine) -> None:
+    await change(
+        indexed,
+        "UPDATE laws SET source_url = 'https://primjer.test/zakon.pdf', official = true",
+    )
+
+    answer = await Answerer(FakeEmbedder(), -1.0).answer(indexed, QUESTION)
+
+    for citation in answer.citations:
+        assert citation.source_url == "https://primjer.test/zakon.pdf"
+        assert citation.official
+        assert citation.article_occurrence == 1
 
 
 async def test_every_article_can_be_quoted(indexed: AsyncEngine) -> None:

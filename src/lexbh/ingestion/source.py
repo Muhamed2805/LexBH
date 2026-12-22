@@ -1,5 +1,7 @@
 """Read a local law file, as text or PDF, and parse it. Shared by the command line tools."""
 
+import argparse
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -7,6 +9,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from lexbh.ingestion.models import (
+    GlyphReplacement,
     Jurisdiction,
     LawMetadata,
     LawParseError,
@@ -54,6 +57,8 @@ def build_metadata(
     gazette_citation: str | None = None,
     published_on: date | None = None,
     effective_from: date | None = None,
+    source_url: str | None = None,
+    official: bool = False,
 ) -> LawMetadata:
     try:
         return LawMetadata(
@@ -63,6 +68,8 @@ def build_metadata(
             gazette_citation=gazette_citation,
             published_on=published_on,
             effective_from=effective_from,
+            source_url=source_url,
+            official=official,
         )
     except ValidationError as error:
         problems = [
@@ -70,6 +77,19 @@ def build_metadata(
             for item in error.errors()
         ]
         raise LawSourceError(f"invalid metadata: {'; '.join(problems)}") from error
+
+
+def glyph_replacement(value: str) -> GlyphReplacement:
+    """Read ``PAGE=TEXT`` from the command line, as in ``44=a``."""
+    page, separator, text = value.partition("=")
+    try:
+        if not separator:
+            raise ValueError
+        return GlyphReplacement(page=int(page), text=text)
+    except (ValueError, ValidationError):
+        raise argparse.ArgumentTypeError(
+            "must be PAGE=TEXT, with a page number from 1 and 1 to 8 characters without spaces"
+        ) from None
 
 
 def read_text_file(path: Path, encoding: str) -> str:
@@ -95,19 +115,29 @@ def read_text_file(path: Path, encoding: str) -> str:
     return text
 
 
-def read_law(path: Path, metadata: LawMetadata, encoding: str | None = None) -> LawSource:
-    """Read and parse a law file. ``encoding`` applies to text files only."""
+def read_law(
+    path: Path,
+    metadata: LawMetadata,
+    encoding: str | None = None,
+    replacements: Sequence[GlyphReplacement] = (),
+) -> LawSource:
+    """Read and parse a law file.
+
+    ``encoding`` applies to text files only, and glyph ``replacements`` to PDF files only.
+    """
     extraction: PdfExtraction | None = None
     if path.suffix.lower() == PDF_SUFFIX:
         if encoding is not None:
             raise LawSourceError("--encoding applies to text files only, not to PDF files")
         try:
-            extraction = extract_pdf_text(path)
+            extraction = extract_pdf_text(path, replacements)
         except PdfExtractionError as error:
             raise LawSourceError(f"cannot extract text from {path}: {error}") from error
         text = extraction.text
         label = PDF_ENCODING_LABEL
     else:
+        if replacements:
+            raise LawSourceError("--replace-glyph applies to PDF files only, not to text files")
         label = encoding if encoding is not None else DEFAULT_ENCODING
         text = read_text_file(path, label)
     try:
