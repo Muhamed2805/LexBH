@@ -250,7 +250,8 @@ stored law. Measure again whenever a law is added or the embedding model changes
 The API needs the vectors described in [Search by meaning](#search-by-meaning), and the model
 weights that the indexing command downloads. Loading the model takes about 2.5 GB of memory.
 
-Build the API image and start PostgreSQL, which is published on `127.0.0.1:5433`:
+Build the API image and start PostgreSQL, which is published on `127.0.0.1:5433`
+(set `LEXBH_DB_PORT` in `.env` to use another port):
 
 ```powershell
 docker compose build api

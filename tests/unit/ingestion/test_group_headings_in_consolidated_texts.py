@@ -57,6 +57,7 @@ def test_a_division_follows_a_sentence_or_a_note_of_repeal(ending: str) -> None:
     [
         '("Službeni glasnik Fiktivije", br. 1/01 i 2/02)',
         "(Službene novine Fiktivije, broj 3/03)",
+        "(SLUŽBENI GLASNIK FIKTIVIJE, BROJ 5/05)",
         "(„Службени гласник Фиктивије“, број 4/04)",  # noqa: RUF001
     ],
 )
@@ -71,7 +72,13 @@ def test_a_division_follows_a_gazette_citation_below_the_title(citation: str) ->
 
 
 @pytest.mark.parametrize(
-    "note", ["(izmišljeno)", "(glasnik (1) zvoni)", "(1) Glasnik zvoni (dva puta)"]
+    "note",
+    [
+        "(izmišljeno)",
+        "(glasnik (1) zvoni)",
+        "(1) Glasnik zvoni (dva puta)",
+        "Kao u (Službenom glasniku 1/01) piše",
+    ],
 )
 def test_other_words_in_parentheses_do_not_end_a_block(note: str) -> None:
     law = parsed("Član 1.", note, "II. PUTEVI ZVONA", "Član 2.", "Drugi tekst.")

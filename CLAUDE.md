@@ -19,7 +19,8 @@ cites the exact article.
 - Venv and pip inside the `dev` container, with dev dependencies in the `dev` extra
 - FastAPI and Uvicorn
 - pydantic-settings, using `LEXBH_`-prefixed variables
-- PostgreSQL 17 with pgvector (`pgvector/pgvector:pg17`), published on `127.0.0.1:5433`
+- PostgreSQL 17 with pgvector (`pgvector/pgvector:pg17`), published on `127.0.0.1:5433` by default
+  (`LEXBH_DB_PORT` in `.env` changes it; this laptop uses 5434 because CRM_Outbound holds 5433)
 - SQLAlchemy 2.x async with asyncpg (`postgresql+asyncpg://`). Do not use psycopg async, because it
   does not work with the default Windows event loop
 - Alembic with an async `migrations/env.py`. Migrations run only through an explicit command, never
